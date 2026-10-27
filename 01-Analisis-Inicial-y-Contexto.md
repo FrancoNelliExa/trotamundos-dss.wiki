@@ -1,21 +1,21 @@
 # 01. Análisis Inicial y Contexto del Sistema
 
 ## Descripción del Sistema
-"Trotamundos" es una plataforma de gestión de viajes en línea (Web y App Móvil) orientada a ofrecer un único punto de verdad para todas las reservas de un usuario (hoteles, autos, vuelos, trenes, autobuses)[cite: 2]. El objetivo es eliminar la frustración de buscar en múltiples aplicaciones o casillas de correo[cite: 2].
+"Trotamundos" es una plataforma de gestión de viajes en línea (Web y App Móvil) orientada a ofrecer un único punto de verdad para todas las reservas de un usuario (hoteles, autos, vuelos, trenes, autobuses). El objetivo es eliminar la frustración de buscar en múltiples aplicaciones o casillas de correo.
 
 ## Escala y Volumetría
-* **Cuentas totales:** 15 millones de cuentas registradas en la plataforma[cite: 2].
-* **Usuarios activos:** 2 millones de usuarios activos semanales[cite: 2].
-* **Picos de carga:** Picos de tráfico entre domingo-lunes y jueves-viernes, así como incrementos masivos ante disrupciones climáticas o cancelaciones globales[cite: 2].
+* **Cuentas totales:** 15 millones de cuentas registradas en la plataforma.
+* **Usuarios activos:** 2 millones de usuarios activos semanales.
+* **Picos de carga:** Picos de tráfico entre domingo-lunes y jueves-viernes, así como incrementos masivos ante disrupciones climáticas o cancelaciones globales.
 
 ## Límites del Sistema (*Boundary*) y Diagrama de Contexto
 El sistema **Trotamundos** opera interactuando con los siguientes **actores** externos:
 
-1. **Viajero (Cliente Web y Móvil):** Usuario que accede a su panel de itinerarios, realiza cargas manuales y consulta al **Chatbot**[cite: 2].
-2. **Servidores de Correo:** Proveedores (Gmail, Outlook) sondeados mediante **polling** para escanear correos de confirmación[cite: 2].
-3. **APIs de Proveedores de Viaje:** Integraciones externas con aerolíneas, rentadoras de autos, hoteles y trenes mediante **APIs** estándar para sincronizar reservas[cite: 2, 3].
-4. **Agencia de Viajes Preferida:** Plataforma externa a la cual el **Chatbot** transfiere la atención cuando la gestión requiere intervención humana o compleja[cite: 2].
-5. **Redes Sociales:** Integración externa para habilitar la opción de compartir itinerarios con contactos designados[cite: 3].
+1. **Viajero (Cliente Web y Móvil):** Usuario que accede a su panel de itinerarios, realiza cargas manuales y consulta al **Chatbot**.
+2. **Servidores de Correo:** Proveedores (Gmail, Outlook) sondeados mediante **polling** para escanear correos de confirmación.
+3. **APIs de Proveedores de Viaje:** Integraciones externas con aerolíneas, rentadoras de autos, hoteles y trenes mediante **APIs** estándar para sincronizar reservas.
+4. **Agencia de Viajes Preferida:** Plataforma externa a la cual el **Chatbot** transfiere la atención cuando la gestión requiere intervención humana o compleja.
+5. **Redes Sociales:** Integración externa para habilitar la opción de compartir itinerarios con contactos designados.
 
 ### Diagrama de Contexto (Mermaid)
 ```mermaid
