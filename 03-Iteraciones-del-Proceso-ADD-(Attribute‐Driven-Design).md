@@ -19,3 +19,22 @@ Se selecciona una **Arquitectura Orientada a Eventos**¹ combinada con microserv
 
 ### Paso 4: Decisiones de Diseño Resultantes
 * Las decisiones formales de esta iteración se documentan en **ADR-001: Selección de Arquitectura Orientada a Eventos y Microservicios**.
+
+---
+
+## Iteración 2: Diseño del Módulo Avanzado (Asistente Virtual / Chatbot)
+
+### Paso 1: Objetivo de la Iteración
+Diseñar la arquitectura del Asistente Virtual (Chatbot) como primer nivel de soporte interactivo para gestionar reprogramaciones y consultas, asegurando la integración con la agencia preferida del usuario ante incidentes complejos.
+
+### Paso 2: Seleccionar los Drivers de Diseño Relevantes
+- **RF-07 (Módulo Avanzado):** Soporte conversacional de primer nivel y delegación a agencias externas.
+- **QA-01 (Rendimiento):** Respuesta conversacional fluida sin bloquear el hilo principal de la aplicación.
+- **QA-04 (Interoperabilidad):** Integración con APIs de agencias externas para la derivación de casos.
+
+### Paso 3: Elección de Patrones y Tácticas Arquitectónicas
+1. **Desacoplamiento del Bot:** El bot operará como un microservicio independiente con su propia API REST, evitando afectar la latencia del panel principal.
+2. **Estrategia de Fallback / Derivación:** Cuando el bot detecte intenciones complejas (ej. cancelación con reembolso parcial), generará un token de transferencia y derivará la sesión a la API de la agencia preferida.
+
+### Paso 4: Decisiones de Diseño Resultantes
+- Las decisiones formales de esta iteración se documentan en **ADR-002: Arquitectura del Asistente Virtual y Estrategia de Derivación**.
