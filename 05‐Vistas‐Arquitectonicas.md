@@ -63,14 +63,14 @@ graph TD
     %% BFFs -> Core
     WebBFF -->|REST / gRPC| ItinerarySvc
     WebBFF -->|REST| ChatbotSvc
-    MobileBFF -->|REST / gRPC (Payloads reducidos)| ItinerarySvc
+    MobileBFF -->|"REST / gRPC (Payloads reducidos)"| ItinerarySvc
     MobileBFF -->|REST| ChatbotSvc
 
     %% Core -> Capa de Datos
-    ItinerarySvc <-->|TCP RESP (<15ms)| RedisCluster
+    ItinerarySvc <-->|"TCP RESP (<15ms)"| RedisCluster
     ItinerarySvc -->|SQL Write| PrimaryDB
     PrimaryDB -.->|Replicación asíncrona| ReadReplica
-    ItinerarySvc -.->|SQL Read (Fallback)| ReadReplica
+    ItinerarySvc -.->|"SQL Read (Fallback)"| ReadReplica
 
     %% Flujo Asíncrono de Correo
     ScannerWorker -->|OAuth2 Polling| MailServers
@@ -84,7 +84,7 @@ graph TD
     CB_Travel <-->|APIs REST estándar| TravelAPIs
 
     %% Pipeline Analítico CQRS
-    ItinerarySvc -->|Eventos de Cambio (CDC)| MessageBroker
+    ItinerarySvc -->|"Eventos de Cambio (CDC)"| MessageBroker
     MessageBroker -->|Consumo continuo| AnalyticsConsumer
     AnalyticsConsumer -->|Ingestión por lotes / columnar| AnalyticsDB
     DataAnalysts -.->|Consultas SQL pesadas| AnalyticsDB

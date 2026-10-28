@@ -58,7 +58,7 @@ flowchart TD
     DataTeam["📊 Equipo de Datos / BI\n(Consultas Analíticas y Monetización)"]
 
     UserWebMobile <-->|HTTPS / REST / WebSockets\nConsulta itinerarios, gestión manual, chatbot| Core
-    EmailProviders <--|OAuth2 Polling / Webhook\nLectura y parseo de confirmaciones| Core
+    EmailProviders <-->|OAuth2 Polling / Webhook\nLectura y parseo de confirmaciones| Core
     Core <-->|APIs REST estándar / Resilient Adapters\nValidación, estado y cancelaciones| TravelProviders
     Core -->|Webhook HTTPS con Contexto y Ticket\nDerivación de casos complejos| TravelAgency
     Core -->|Enlaces temporales firmados con HMAC\nAcceso controlado por permisos| SocialNetworks
