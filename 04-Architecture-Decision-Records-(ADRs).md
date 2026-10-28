@@ -61,3 +61,24 @@ Se elige la **Opción 2 (Caché en memoria con Redis)**.
   * Protege la base de datos principal durante picos drásticos de tráfico por cancelaciones o clima.
 * **Consecuencias Negativas / Riesgos:**
   * Requiere gestionar políticas de invalidación de caché para evitar servir datos desactualizados.
+
+---
+
+## ADR-004: Protocolo de Seguridad y Control de Acceso Granular
+
+* **Estatus:** Aprobado
+* **Fecha:** 2026-10-28
+* **Contexto:** La aplicación procesa correos personales y permite compartir itinerarios de viaje únicamente con contactos autorizados de forma segura.
+
+### Decisiones Consideradas
+1. Almacenamiento de credenciales de correo en base de datos local y autenticación simple.
+2. Integración mediante protocolo OAuth2 y firma de tokens JWT para permisos de visualización.
+
+### Decisión Elegida
+Se elige la **Opción 2 (OAuth2 y JWT)**.
+
+* **Consecuencias Positivas:**
+  * Cumple estrictamente con los estándares de privacidad al no almacenar contraseñas en plano.
+  * Permite revocar o limitar los enlaces de itinerarios compartidos mediante fechas de expiración en los tokens.
+* **Consecuencias Negativas / Riesgos:**
+  * Mayor complejidad en la gestión y refresco de tokens de acceso.
