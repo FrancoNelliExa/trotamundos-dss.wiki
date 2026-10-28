@@ -4,6 +4,7 @@
 
 * **Estatus:** Aprobado
 * **Fecha:** 2026-10-27
+* **Drivers:** QA-01 (Escalabilidad 15M usuarios), QA-02 (Latencia < 800ms)
 * **Contexto:** El sistema "Trotamundos" debe procesar datos de 15 millones de usuarios con picos impredecibles por clima o cancelaciones, y escanear correos sin congelar la app web/móvil del usuario.
 
 ### Decisiones Consideradas
@@ -26,6 +27,7 @@ Se elige la **Opción 2 (Arquitectura Orientada a Eventos y Microservicios)**.
 
 * **Estatus:** Aprobado
 * **Fecha:** 2026-10-27
+* **Drivers:** QA-03 (Disponibilidad 99.99%), QA-04 (Interoperabilidad externa)
 * **Contexto:** El sistema requiere un Asistente Virtual (Chatbot) que actúe como primer nivel de soporte interactivo y derive a la agencia preferida los casos complejos.
 
 ### Decisiones Consideradas
@@ -47,6 +49,7 @@ Se elige la **Opción 2 (Microservicio independiente)**.
 
 * **Estatus:** Aprobado
 * **Fecha:** 2026-10-28
+* **Drivers:** QA-01 (Latencia < 800ms), QA-03 (Disponibilidad 99.99%)
 * **Contexto:** El sistema requiere mantener latencias de respuesta por debajo de los 800ms en web y una disponibilidad del 99.99% ante picos imprevistos de tráfico.
 
 ### Decisiones Consideradas
@@ -68,6 +71,7 @@ Se elige la **Opción 2 (Caché en memoria con Redis)**.
 
 * **Estatus:** Aprobado
 * **Fecha:** 2026-10-28
+* **Drivers:** QA-05 (Seguridad y Privacidad de Datos)
 * **Contexto:** La aplicación procesa correos personales y permite compartir itinerarios de viaje únicamente con contactos autorizados de forma segura.
 
 ### Decisiones Consideradas
