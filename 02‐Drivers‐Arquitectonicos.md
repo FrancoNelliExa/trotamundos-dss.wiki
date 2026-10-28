@@ -1,24 +1,63 @@
 # 02. Drivers Arquitectónicos
 
-Los *drivers* arquitectónicos constituyen el conjunto inmutable de requerimientos funcionales y atributos de calidad que guían y condicionan las decisiones del diseño con ADD.
+Los drivers arquitectónicos constituyen los requerimientos funcionales y atributos de calidad que condicionan las decisiones de diseño con ADD.
 
-## 1. Requerimientos Funcionales (RF)
-* **RF-01 (Procesamiento de Correo):** Sondear y escanear casillas de correo de usuarios para extraer automáticamente datos de reservas.
-* **RF-02 (Filtros y Whitelists):** Filtrar remitentes seguros para el escaneo de mensajes.
-* **RF-03 (Integración con Terceros):** Obtener detalles de reservas, actualizaciones y cancelaciones de aerolíneas, hoteles y rentadoras vía APIs estándar.
-* **RF-04 (Gestión Manual):** Permitir a los usuarios agregar, actualizar o eliminar reservas manualmente.
-* **RF-05 (Ciclo de Vida del Viaje):** Agrupar reservas por viaje y archivar/eliminar automáticamente viajes completados.
-* **RF-06 (Analítica de Datos):** Permitir consultas analíticas pesadas sobre tendencias y destinos para su monetización por el equipo de datos.
-* **RF-07 (Módulo Avanzado - Chatbot):** Proveer soporte conversacional de nivel 1 para consultas y reprogramaciones, derivando casos complejos a la agencia preferida.
+## 1. Requerimientos funcionales
 
-## 2. Atributos de Calidad (Quality Attributes)
-* **QA-01 (Rendimiento - Latencia):** 
-  * Las actualizaciones de viaje deben reflejarse dentro de los 5 minutos posteriores a su generación externa.
-  * Tiempo de respuesta web menor a 800 ms.
-  * First-contentful paint (FCP) en app móvil menor a 1.4 segundos.
-* **QA-02 (Disponibilidad):** Disponibilidad continua con un tiempo de inactividad no planificado máximo de 5 minutos por mes.
-* **QA-03 (Escalabilidad):** Soportar 15 millones de cuentas totales, 2 millones de usuarios activos semanales y picos de tráfico drásticos por disrupciones de viaje o clima.
-* **QA-04 (Interoperabilidad):** Integración transparente con APIs de viajes, proveedores de correo y redes sociales.
-* **QA-05 (Seguridad y Privacidad):** Acceso seguro a casillas de correo y visibilidad restringida al compartir itinerarios únicamente con contactos autorizados.
-* **QA-06 (Evolucionabilidad):** Arquitectura extensible para incorporar nuevos medios de transporte en el futuro, respaldada en contratos e historial de decisiones (ADRs).
-* **QA-07 (Usabilidad e Internacionalización):** Uso de capacidades nativas (GPS) y preparación arquitectónica para operar en múltiples regiones.
+| ID | Requerimiento |
+|---|---|
+| RF-01 | Sondear casillas de correo para extraer datos de reservas. |
+| RF-02 | Filtrar remitentes y confirmar que son seguros antes del procesamiento. |
+| RF-03 | Obtener reservas, actualizaciones y cancelaciones desde APIs externas. |
+| RF-04 | Permitir agregar, modificar y eliminar reservas manualmente. |
+| RF-05 | Agrupar reservas por viaje y archivar viajes completados. |
+| RF-06 | Permitir consultas analíticas sobre tendencias y destinos. |
+| RF-07 | Proveer soporte conversacional de nivel uno y derivar casos complejos a la agencia preferida. |
+
+## 2. Atributos de calidad
+
+| ID | Atributo | Requerimiento cuantificable |
+|---|---|---|
+| QA-01 | Rendimiento | Respuesta web menor a 800 ms; actualización disponible en menos de cinco minutos. |
+| QA-02 | Disponibilidad | Como máximo cinco minutos mensuales de inactividad no planificada. |
+| QA-03 | Escalabilidad | Soportar 15 millones de cuentas, dos millones de usuarios activos semanales y picos por cancelaciones. |
+| QA-04 | Interoperabilidad | Integrarse con correo, proveedores de viaje y agencia preferida mediante contratos definidos. |
+| QA-05 | Seguridad y privacidad | Acceso seguro al correo y acceso solo autorizado a los itinerarios compartidos. |
+| QA-06 | Evolucionabilidad | Incorporar nuevos medios de transporte sin modificar el modelo central. |
+| QA-07 | Usabilidad e internacionalización | Preparar la aplicación para regiones, monedas y formatos de fecha distintos. |
+
+## 3. Escenarios principales de calidad
+
+### QA-01 — Rendimiento
+
+Ante una consulta normal desde web, el sistema debe responder en menos de 800 ms bajo carga habitual. Ante una actualización publicada por un proveedor externo, esta debe estar disponible para el usuario en menos de cinco minutos.
+
+### QA-02 — Disponibilidad
+
+Ante la falla de una instancia o una dependencia no crítica, el sistema debe seguir disponible y equilibrar las solicitudes hacia instancias saludables. El objetivo de indisponibilidad no planificada es de cinco minutos por mes como máximo.
+
+### QA-03 — Escalabilidad
+
+Ante cancelaciones masivas o eventos climáticos que generen un pico superior a la carga habitual, el sistema debe absorber la demanda sin perder eventos ni impedir consultas básicas.
+
+### QA-04 — Interoperabilidad
+
+Ante la incorporación de una aerolínea, hotel o proveedor de correo nuevo, su integración debe realizarse mediante un adaptador y contrato, sin modificar los servicios principales.
+
+### QA-05 — Seguridad y privacidad
+
+Ante un intento de acceso de un usuario no autorizado, el sistema debe rechazar la consulta y evitar mostrar datos personales. Los enlaces compartidos vencidos o revocados deben dejar de funcionar.
+
+### QA-06 — Evolucionabilidad
+
+Ante la incorporación de una nueva modalidad de transporte, el modelo de reserva debe permitir extenderse sin cambios en los viajes existentes ni en las APIs principales.
+
+### QA-07 — Usabilidad
+
+Ante el acceso desde una región distinta, el sistema debe poder mostrar idioma, moneda, zona horaria y formatos regionales compatibles.
+
+## 4. Drivers prioritarios
+
+- Alta prioridad: QA-01, QA-02, QA-03, QA-05 y RF-07.
+- Media prioridad: QA-04, QA-06 y RF-01 a RF-05.
+- Acotación del prototipo: RF-06 puede implementarse mediante una consulta analítica básica.
