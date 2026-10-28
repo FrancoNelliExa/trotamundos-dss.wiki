@@ -1,22 +1,25 @@
 # Sistema "Trotamundos" - Diseño de Sistemas de Software
 
-Bienvenido a la Wiki del proyecto **Trotamundos**, desarrollado para la materia Diseño de Sistemas de Software (Facultad de Ciencias Exactas - UNICEN).
+Bienvenido a la Wiki del proyecto **Trotamundos**, desarrollado para la materia Diseño de Sistemas de Software de la Facultad de Ciencias Exactas - UNICEN.
 
-## Objetivo del Proyecto
-Diseñar la arquitectura de software del sistema "Trotamundos" aplicando el método ADD (Attribute-Driven Design) y construir un prototipo ejecutable para validar la viabilidad de la arquitectura propuesta.
+## Objetivo del proyecto
 
-## Módulo Avanzado Seleccionado
-* **Opción B - Asistente Virtual (Chatbot):** Implementación de un bot conversacional integrado que actúa como primer nivel de soporte interactivo para gestionar reprogramaciones y consultas de estado, derivando a la agencia de viajes preferida únicamente los casos complejos.
+Diseñar la arquitectura del sistema Trotamundos aplicando ADD y desarrollar un prototipo que permita validar las decisiones documentadas.
 
-## Navegación de la Documentación
+## Módulo avanzado seleccionado
 
-- [01. Análisis Inicial y Contexto](01-Analisis-Inicial-y-Contexto)
-- [02. Drivers Arquitectónicos](02-Drivers-Arquitectonicos)
-- [03. Iteraciones ADD](03-Iteraciones-ADD)
-- [04. Architecture Decision Records (ADRs)](04-ADRs)
-- [05. Vistas Arquitectónicas](05-Vistas-Arquitectonicas)
-- [06. Especificaciones de API](06-Especificaciones-API)
+Opción B: Asistente Virtual integrado como soporte de nivel uno. Consulta estados, permite iniciar gestiones simples y deriva casos complejos a la agencia de viajes preferida.
 
-## Integrantes del Grupo
-* Nicola Satragni
-* Franco Nelli
+## Navegación
+
+- [01. Análisis inicial y contexto](01‐Analisis‐Inicial‐y‐Contexto.md)
+- [02. Drivers arquitectónicos](02‐Drivers‐Arquitectonicos.md)
+- [03. Iteraciones ADD](03‐Iteraciones‐ADD.md)
+- [04. Architecture Decision Records](04‐ADRs.md)
+- [05. Vistas arquitectónicas](05‐Vistas‐Arquitectonicas.md)
+- [06. Especificaciones de API](06‐Especificaciones‐API.md)
+
+## Integrantes
+
+- Nicola Satragni
+- Franco Nelli
