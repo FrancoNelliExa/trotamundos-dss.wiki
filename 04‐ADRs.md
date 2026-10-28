@@ -1,88 +1,195 @@
-# 04. Architecture Decision Records (ADRs)
+# 04. Architecture Decision Records
 
-## ADR-001: Selección del Estilo Arquitectónico Principal
+## ADR-001: Arquitectura orientada a eventos y microservicios
 
-* **Estatus:** Aprobado
-* **Fecha:** 2026-10-27
-* **Drivers:** QA-01 (Escalabilidad 15M usuarios), QA-02 (Latencia < 800ms)
-* **Contexto:** El sistema "Trotamundos" debe procesar datos de 15 millones de usuarios con picos impredecibles por clima o cancelaciones, y escanear correos sin congelar la app web/móvil del usuario.
+- Estado: Aprobado
+- Fecha: 2026-10-27
+- Responsables: Grupo Trotamundos
+- Drivers: QA-01, QA-03, RF-01
 
-### Decisiones Consideradas
-1. Monolito Tradicional
-2. Arquitectura Orientada a Eventos y Microservicios
+### Contexto
 
-### Decisión Elegida
-Se elige la **Opción 2 (Arquitectura Orientada a Eventos y Microservicios)**.
+El sistema debe manejar 15 millones de cuentas, cargas variables y procesamiento de correo sin bloquear las consultas habituales.
 
-* **Consecuencias Positivas:**
-  * Permite escalar solo los componentes con mayor carga (como el escáner de correos durante picos).
-  * Mantiene la latencia web en <800ms al desacoplar tareas pesadas en segundo plano.
-  * Facilita la división de tareas en el equipo de desarrollo (*Spec-driven Development*).
-* **Consecuencias Negativas / Riesgos:**
-  * Mayor complejidad en el despliegue e infraestructura inicial.
+### Opciones consideradas
 
----
+1. Monolito.
+   - Ventaja: menor complejidad inicial.
+   - Desventaja: acopla servicios con cargas muy distintas.
+2. Arquitectura orientada a eventos con microservicios.
+   - Ventaja: permite escalar componentes por separado.
+   - Desventaja: agrega complejidad de despliegue y comunicación.
 
-## ADR-002: Arquitectura del Asistente Virtual y Estrategia de Derivación
+### Decisión
 
-* **Estatus:** Aprobado
-* **Fecha:** 2026-10-27
-* **Drivers:** QA-03 (Disponibilidad 99.99%), QA-04 (Interoperabilidad externa)
-* **Contexto:** El sistema requiere un Asistente Virtual (Chatbot) que actúe como primer nivel de soporte interactivo y derive a la agencia preferida los casos complejos.
+Se adopta una arquitectura orientada a eventos con servicios desacoplados para correo, itinerarios y chatbot.
 
-### Decisiones Consideradas
-1. Bot monolítico embebido en la aplicación principal.
-2. Microservicio conversacional independiente con derivación mediante transferencia de contexto.
+### Consecuencias
 
-### Decisión Elegida
-Se elige la **Opción 2 (Microservicio independiente)**.
+- Positivas:
+  - Permite escalar el procesamiento de correo sin afectar el resto.
+  - Evita bloquear la interfaz con operaciones largas.
+- Negativas:
+  - Requiere colas, monitoreo y manejo de eventos duplicados.
+- Neutrales:
+  - Los componentes deben mantener contratos y identificadores de correlación.
 
-* **Consecuencias Positivas:**
-  * No satura la base de datos ni los servidores principales durante picos de consultas por cancelaciones.
-  * Permite simular (*mockear*) la API de la agencia preferida para el prototipo mediante contratos JSON prefijados (*Spec-driven Development*).
-* **Consecuencias Negativas / Riesgos:**
-  * Requiere gestionar la autenticación y el pase de contexto de forma segura hacia la agencia externa.
+### Verificación
 
----
+- Escanear correo sin afectar una consulta de itinerario.
+- Consumir y procesar nuevamente un evento fallido.
+- Registrar latencia de consultas y profundidad de la cola.
 
-## ADR-003: Estrategia de Caching y Redundancia para Alta Disponibilidad
+### Riesgos
 
-* **Estatus:** Aprobado
-* **Fecha:** 2026-10-28
-* **Drivers:** QA-01 (Latencia < 800ms), QA-03 (Disponibilidad 99.99%)
-* **Contexto:** El sistema requiere mantener latencias de respuesta por debajo de los 800ms en web y una disponibilidad del 99.99% ante picos imprevistos de tráfico.
-
-### Decisiones Consideradas
-1. Consultas directas a la base de datos relacional sin capa intermedia.
-2. Capa de caching distribuido en memoria (Redis) y réplicas desacopladas.
-
-### Decisión Elegida
-Se elige la **Opción 2 (Caché en memoria con Redis)**.
-
-* **Consecuencias Positivas:**
-  * Reduce drásticamente la latencia de lectura de itinerarios a pocos milisegundos.
-  * Protege la base de datos principal durante picos drásticos de tráfico por cancelaciones o clima.
-* **Consecuencias Negativas / Riesgos:**
-  * Requiere gestionar políticas de invalidación de caché para evitar servir datos desactualizados.
+- Consistencia eventual entre reservas y vistas.
+- Complejidad operativa.
+- Mitigación: claves de idempotencia, monitoreo y reconciliación periódica.
 
 ---
 
-## ADR-004: Protocolo de Seguridad y Control de Acceso Granular
+## ADR-002: Microservicio de chatbot y derivación
 
-* **Estatus:** Aprobado
-* **Fecha:** 2026-10-28
-* **Drivers:** QA-05 (Seguridad y Privacidad de Datos)
-* **Contexto:** La aplicación procesa correos personales y permite compartir itinerarios de viaje únicamente con contactos autorizados de forma segura.
+- Estado: Aprobado
+- Fecha: 2026-10-27
+- Responsables: Grupo Trotamundos
+- Drivers: RF-07, QA-01, QA-04
 
-### Decisiones Consideradas
-1. Almacenamiento de credenciales de correo en base de datos local y autenticación simple.
-2. Integración mediante protocolo OAuth2 y firma de tokens JWT para permisos de visualización.
+### Contexto
 
-### Decisión Elegida
-Se elige la **Opción 2 (OAuth2 y JWT)**.
+El chatbot debe resolver consultas de nivel uno y derivar casos complejos a la agencia preferida sin afectar al servicio principal de itinerarios.
 
-* **Consecuencias Positivas:**
-  * Cumple estrictamente con los estándares de privacidad al no almacenar contraseñas en plano.
-  * Permite revocar o limitar los enlaces de itinerarios compartidos mediante fechas de expiración en los tokens.
-* **Consecuencias Negativas / Riesgos:**
-  * Mayor complejidad en la gestión y refresco de tokens de acceso.
+### Opciones consideradas
+
+1. Bot integrado a la aplicación.
+   - Ventaja: menor cantidad de servicios.
+   - Desventaja: acopla la lógica conversacional al resto del sistema.
+2. Servicio chatbot independiente.
+   - Ventaja: permite escalar, evolucionar y aislar la atención.
+   - Desventaja: requiere autenticación y transferencia de contexto.
+
+### Decisión
+
+Se implementa el chatbot como servicio independiente. Los casos simples se responden localmente y los complejos generan una derivación.
+
+### Consecuencias
+
+- Positivas:
+  - Evita acoplar la atención conversacional al núcleo.
+  - Permite simular o reemplazar la API de la agencia.
+- Negativas:
+  - Agrega comunicaciones y manejo de sesiones.
+- Neutrales:
+  - El contexto compartido debe estar definido contractualmente.
+
+### Verificación
+
+- Consulta simple sin derivación.
+- Consulta compleja con ticket de derivación.
+- Timeout o falta de respuesta de la agencia.
+- Acceso únicamente a datos necesarios para el caso.
+
+### Riesgos
+
+- Transferencia de datos personales.
+- Derivaciones duplicadas ante reintentos.
+- Mitigación: mínimo privilegio, cifrado en tránsito y clave de idempotencia.
+
+---
+
+## ADR-003: Caché Redis y redundancia
+
+- Estado: Aprobado
+- Fecha: 2026-10-28
+- Responsables: Grupo Trotamundos
+- Drivers: QA-01, QA-02, QA-03
+
+### Contexto
+
+Las consultas frecuentes deben mantenerse por debajo de 800 ms durante carga normal y picos. Una instancia fallida no debe dejar el sistema fuera de servicio.
+
+### Opciones consideradas
+
+1. Consultas directas a la base de datos.
+   - Ventaja: menor complejidad y datos siempre actualizados.
+   - Desventaja: mayor carga sobre la base.
+2. Caché Redis y servicios replicados.
+   - Ventaja: mejora la latencia y absorbe carga.
+   - Desventaja: requiere invalidación y tolerancia a fallas.
+
+### Decisión
+
+Se usa Redis para consultas frecuentes y múltiples instancias detrás de un balanceador. La base principal continúa siendo la fuente autoritativa.
+
+### Consecuencias
+
+- Positivas:
+  - Mejora la velocidad de lecturas frecuentes.
+  - Permite continuar con una réplica disponible.
+- Negativas:
+  - Puede entregar datos desactualizados temporalmente.
+  - Introduce otra dependencia operativa.
+- Neutrales:
+  - Ante fallos de caché se lee desde la fuente principal.
+
+### Verificación
+
+- Medir respuesta web menor a 800 ms en carga normal.
+- Invalidar caché al modificar una reserva.
+- Simular la caída de Redis sin impedir las consultas.
+- Simular la caída de una instancia.
+
+### Riesgos
+
+- Caché obsoleta por una invalidación fallida.
+- Redis no disponible.
+- Mitigación: TTL corto, eventos de invalidación y fallback a la base.
+
+---
+
+## ADR-004: OAuth2, JWT y enlaces temporales
+
+- Estado: Aprobado
+- Fecha: 2026-10-28
+- Responsables: Grupo Trotamundos
+- Drivers: QA-04, QA-05, RF-01
+
+### Contexto
+
+La aplicación accede a correo personal y permite compartir itinerarios. No debe almacenar contraseñas externas ni conceder acceso permanente no controlado.
+
+### Opciones consideradas
+
+1. Credenciales propias y autenticación simple.
+   - Ventaja: implementación sencilla.
+   - Desventaja: guarda secretos y eleva el riesgo ante una filtración.
+2. OAuth2 para proveedores externos, JWT para sesiones y enlaces firmados temporales.
+   - Ventaja: acceso granular y revocable.
+   - Desventaja: requiere renovar tokens y gestionar permisos.
+
+### Decisión
+
+Se utiliza OAuth2 para proveedores de correo, JWT para sesiones y enlaces firmados con vencimiento para compartir itinerarios.
+
+### Consecuencias
+
+- Positivas:
+  - No se almacenan contraseñas de proveedores externos.
+  - El acceso compartido puede vencerse o revocarse.
+- Negativas:
+  - Mayor complejidad al renovar tokens.
+- Neutrales:
+  - El acceso debe validar usuario autenticado, permisos y vencimiento.
+
+### Verificación
+
+- Acceso denegado ante reserva ajena.
+- Enlace vencido rechazado.
+- Renovación de autorización OAuth.
+- Verificación de que secretos no se muestran en logs.
+
+### Riesgos
+
+- Vencimiento o pérdida de tokens.
+- Obtención de scopes excesivos.
+- Mitigación: solicitar permisos mínimos, renovar antes del vencimiento y almacenar tokens cifrados.
