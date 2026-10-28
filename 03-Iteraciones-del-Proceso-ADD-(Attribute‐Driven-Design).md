@@ -57,3 +57,22 @@ Diseñar mecanismos de arquitectura para garantizar respuestas web menores a 800
 
 ### Paso 4: Decisiones de Diseño Resultantes
 - Las decisiones formales de esta iteración se documentan en **ADR-003: Estrategia de Caching y Redundancia para Alta Disponibilidad**.
+
+---
+
+## Iteración 4: Seguridad, Interoperabilidad e Internacionalización
+
+### Paso 1: Establecer el Objetivo de la Iteración
+Definir la arquitectura de seguridad para la lectura segura de casillas de correo, el control de acceso granular al compartir itinerarios y la preparación del sistema para entornos multi-región.
+
+### Paso 2: Seleccionar los Drivers de Diseño Relevantes
+- **QA-04 (Interoperabilidad):** Integración con proveedores de correo, aerolíneas y agencias externas.
+- **QA-05 (Seguridad y Privacidad):** Acceso seguro a casillas de correo e itinerarios restringidos.
+- **QA-07 (Internacionalización):** Soporte multi-región e idioma.
+
+### Paso 3: Elección de Patrones y Tácticas Arquitectónicas
+1. **Autenticación con OAuth2 y JWT:** Delegación de autenticación con proveedores de correo mediante OAuth2 (evitando almacenar contraseñas en texto plano) y emisión de tokens JWT firmados con permisos delimitados (*scopes*).
+2. **Enlaces Temporales Firmados:** Generación de tokens únicos de lectura para compartir itinerarios con contactos específicos con fecha de expiración automática.
+
+### Paso 4: Decisiones de Diseño Resultantes
+- Las decisiones formales de esta iteración se documentan en **ADR-004: Protocolo de Seguridad y Control de Acceso Granular**.
