@@ -1,63 +1,277 @@
-# 02. Drivers Arquitectónicos
+# 02. Drivers Arquitectónicos y Árbol de Utilidad
 
-Los drivers arquitectónicos constituyen los requerimientos funcionales y atributos de calidad que condicionan las decisiones de diseño con ADD.
+Los **Drivers Arquitectónicos** (o *Architecturally Significant Requirements - ASRs*) son aquellos requerimientos que moldean profundamente las decisiones estructurales del sistema. Su ausencia o alteración obligaría a un rediseño de fondo de la arquitectura.
 
-## 1. Requerimientos funcionales
+---
 
-| ID | Requerimiento |
-|---|---|
-| RF-01 | Sondear casillas de correo para extraer datos de reservas. |
-| RF-02 | Filtrar remitentes y confirmar que son seguros antes del procesamiento. |
-| RF-03 | Obtener reservas, actualizaciones y cancelaciones desde APIs externas. |
-| RF-04 | Permitir agregar, modificar y eliminar reservas manualmente. |
-| RF-05 | Agrupar reservas por viaje y archivar viajes completados. |
-| RF-06 | Permitir consultas analíticas sobre tendencias y destinos. |
-| RF-07 | Proveer soporte conversacional de nivel uno y derivar casos complejos a la agencia preferida. |
+## 1. Requerimientos Funcionales (RF)
 
-## 2. Atributos de calidad
+| ID | Requerimiento Funcional | Descripción y Alcance |
+| :--- | :--- | :--- |
+| **RF-01** | **Procesamiento de Correo** | Sondeo (*polling*) y escaneo periódico de casillas de correo electrónico autorizadas para extraer datos de reservas y agregarlas automáticamente al itinerario. |
+| **RF-02** | **Filtros y Whitelists** | Configuración de listas blancas de remitentes seguros y filtros de exclusión para procesar únicamente correos legítimos de viaje. |
+| **RF-03** | **Integración con Terceros** | Sincronización continua de reservas, actualizaciones y cancelaciones mediante consumo de APIs estándar de aerolíneas, hoteles, autos y trenes. |
+| **RF-04** | **Gestión Manual de Reservas** | Interfaz web y móvil que permite al viajero crear, visualizar, editar y cancelar manualmente sus reservas y detalles de transporte/alojamiento. |
+| **RF-05** | **Ciclo de Vida y Agrupación** | Agrupamiento automático de reservas en una entidad "Viaje" según fechas y destinos, con archivado o eliminación automática de la vista principal al concluir el viaje. |
+| **RF-06** | **Compartición Segura de Itinerarios** | Capacidad de compartir itinerarios en redes sociales y con contactos mediante enlaces temporales firmados con permisos específicos de visualización. |
+| **RF-07** | **Analítica de Datos y Monetización** | Recopilación masiva de datos analíticos (tendencias, destinos, cancelaciones) para la monetización por parte del equipo de datos, soportando consultas analíticas pesadas. |
+| **RF-08** | **Módulo Avanzado: Chatbot (Opción B)** | Asistente virtual interactivo integrado que actúa como soporte de Nivel 1 para resolver dudas frecuentes y derivar casos complejos a la agencia de viajes preferida. |
 
-| ID | Atributo | Requerimiento cuantificable |
-|---|---|---|
-| QA-01 | Rendimiento | Respuesta web menor a 800 ms; actualización disponible en menos de cinco minutos. |
-| QA-02 | Disponibilidad | Como máximo cinco minutos mensuales de inactividad no planificada. |
-| QA-03 | Escalabilidad | Soportar 15 millones de cuentas, dos millones de usuarios activos semanales y picos por cancelaciones. |
-| QA-04 | Interoperabilidad | Integrarse con correo, proveedores de viaje y agencia preferida mediante contratos definidos. |
-| QA-05 | Seguridad y privacidad | Acceso seguro al correo y acceso solo autorizado a los itinerarios compartidos. |
-| QA-06 | Evolucionabilidad | Incorporar nuevos medios de transporte sin modificar el modelo central. |
-| QA-07 | Usabilidad e internacionalización | Preparar la aplicación para regiones, monedas y formatos de fecha distintos. |
+---
 
-## 3. Escenarios principales de calidad
+## 2. Restricciones (CON) y Preocupaciones (CRN)
 
-### QA-01 — Rendimiento
+* **CON-01:** Paridad funcional entre aplicación Web responsive y aplicación Móvil nativa/híbrida (aprovechando GPS).
+* **CON-02:** Integración con cuentas de correo mediante OAuth 2.0 (cero almacenamiento de contraseñas de terceros).
+* **CON-03:** Enfoque *Spec-driven Development* para todos los contratos de API internos y externos.
+* **CON-04:** Despliegue en infraestructura de Nube pública con redundancia Multi-Región.
+* **CRN-01:** Desacoplamiento estricto del tráfico transaccional (OLTP) frente a las consultas analíticas pesadas (OLAP).
+* **CRN-02:** Arquitectura modular desacoplada con trazabilidad total mediante ADRs (MADR) y vistas SEI.
 
-Ante una consulta normal desde web, el sistema debe responder en menos de 800 ms bajo carga habitual. Ante una actualización publicada por un proveedor externo, esta debe estar disponible para el usuario en menos de cinco minutos.
+---
 
-### QA-02 — Disponibilidad
+## 3. Escenarios Canónicos de Atributos de Calidad (Estándar SEI de 6 Partes)
 
-Ante la falla de una instancia o una dependencia no crítica, el sistema debe seguir disponible y equilibrar las solicitudes hacia instancias saludables. El objetivo de indisponibilidad no planificada es de cinco minutos por mes como máximo.
+Siguiendo el estándar del *Software Engineering Institute* (Bass, Clements, Kazman) y los lineamientos de la cátedra, cada escenario se especifica en sus seis dimensiones operacionales objetivas y verificables:
 
-### QA-03 — Escalabilidad
+---
 
-Ante cancelaciones masivas o eventos climáticos que generen un pico superior a la carga habitual, el sistema debe absorber la demanda sin perder eventos ni impedir consultas básicas.
+### QA-01 — Rendimiento y Latencia (Performance)
 
-### QA-04 — Interoperabilidad
+#### Escenario 1.A: Tiempo de Respuesta en Interfaz Web
+* **Formato Estructurado:**
+  | Dimensión | Especificación |
+  | :--- | :--- |
+  | **Fuente del estímulo** | Viajero autenticado desde navegador web de escritorio. |
+  | **Estímulo** | Solicitud HTTP `GET /api/v1/itinerarios/{usuarioId}` para consultar su panel de viajes. |
+  | **Artefacto** | Web BFF (Backend for Frontend), API Gateway y Servicio de Itinerarios. |
+  | **Entorno** | Operación normal y períodos de alta concurrencia (picos de 2 millones de usuarios semanales). |
+  | **Respuesta** | El sistema resuelve la solicitud consultando la memoria distribuida de caché (Redis) y retorna el JSON consolidado. |
+  | **Medida de respuesta** | **Tiempo de respuesta inferior a 800 ms** en el percentil 95 ($P_{95}$). |
 
-Ante la incorporación de una aerolínea, hotel o proveedor de correo nuevo, su integración debe realizarse mediante un adaptador y contrato, sin modificar los servicios principales.
+* **Formato Narrativo:**
+  > *"Un viajero web autenticado solicita la visualización de su itinerario en condiciones de carga pico; el sistema resuelve la consulta sirviéndola desde la caché Redis a través del Web BFF, respondiendo en menos de 800 ms en el 95% de los casos."*
 
-### QA-05 — Seguridad y privacidad
+#### Escenario 1.B: Primer Despliegue de Contenido en App Móvil
+* **Formato Estructurado:**
+  | Dimensión | Especificación |
+  | :--- | :--- |
+  | **Fuente del estímulo** | Viajero abriendo la aplicación en un dispositivo móvil con conectividad 4G. |
+  | **Estímulo** | Apertura de la aplicación móvil y solicitud inicial de pantalla de inicio. |
+  | **Artefacto** | Mobile BFF, CDN distribuido y capa de presentación móvil. |
+  | **Entorno** | Inicio en frío (*cold start*) de la aplicación móvil. |
+  | **Respuesta** | El Mobile BFF entrega un payload optimizado y reducido, y la aplicación renderiza los elementos visuales primarios. |
+  | **Medida de respuesta** | **First Contentful Paint (FCP) menor a 1.4 segundos**. |
 
-Ante un intento de acceso de un usuario no autorizado, el sistema debe rechazar la consulta y evitar mostrar datos personales. Los enlaces compartidos vencidos o revocados deben dejar de funcionar.
+* **Formato Narrativo:**
+  > *"Un viajero abre la aplicación móvil Trotamundos en un dispositivo 4G; el sistema entrega un payload optimizado desde el Mobile BFF, logrando el First Contentful Paint en menos de 1.4 segundos."*
 
-### QA-06 — Evolucionabilidad
+#### Escenario 1.C: Latencia de Propagación de Actualizaciones Externas
+* **Formato Estructurado:**
+  | Dimensión | Especificación |
+  | :--- | :--- |
+  | **Fuente del estímulo** | Sistema externo (API de aerolínea o servidor de correo de usuario). |
+  | **Estímulo** | Generación de una confirmación de reserva o aviso de cancelación/reprogramación de vuelo. |
+  | **Artefacto** | Email Scanner Worker, Broker de Eventos y Servicio de Itinerarios. |
+  | **Entorno** | Operación continua de escaneo y sondeo asíncrono. |
+  | **Respuesta** | El sistema detecta el cambio, parsea la información, actualiza el itinerario en la base de datos y publica la notificación. |
+  | **Medida de respuesta** | La actualización queda reflejada y visible en el panel del usuario en **menos de 5 minutos** desde su emisión por la fuente externa. |
 
-Ante la incorporación de una nueva modalidad de transporte, el modelo de reserva debe permitir extenderse sin cambios en los viajes existentes ni en las APIs principales.
+* **Formato Narrativo:**
+  > *"Una aerolínea emite un cambio de vuelo o arriba un correo de confirmación; el servicio de escaneo y la cola de eventos procesan el cambio y lo dejan disponible en el itinerario del usuario en menos de 5 minutos."*
 
-### QA-07 — Usabilidad
+---
 
-Ante el acceso desde una región distinta, el sistema debe poder mostrar idioma, moneda, zona horaria y formatos regionales compatibles.
+### QA-02 — Disponibilidad (Availability)
 
-## 4. Drivers prioritarios
+#### Escenario 2.A: Tolerancia ante Caídas de Nodos e Inactividad No Planificada
+* **Formato Estructurado:**
+  | Dimensión | Especificación |
+  | :--- | :--- |
+  | **Fuente del estímulo** | Falla imprevista de infraestructura (caída de un contenedor, zona de disponibilidad o nodo de base de datos). |
+  | **Estímulo** | Pérdida súbita de conectividad con la instancia activa de un servicio core. |
+  | **Artefacto** | Application Load Balancer (ALB), Clúster de Contenedores y Réplica de Base de Datos. |
+  | **Entorno** | Operación continua 24/7 en régimen global de producción. |
+  | **Respuesta** | Detección automática mediante sondeos de salud (*health checks*), aislamiento del nodo defectuoso (*fault isolation*) y conmutación automática (*failover*) hacia réplicas activas saludables. |
+  | **Medida de respuesta** | **Inactividad no planificada inferior a 5 minutos por mes** (equivalente a una disponibilidad global del **99.988%** o *"cuatro nueves"*), con un RTO $< 30\text{ segundos}$ en failover. |
 
-- Alta prioridad: QA-01, QA-02, QA-03, QA-05 y RF-07.
-- Media prioridad: QA-04, QA-06 y RF-01 a RF-05.
-- Acotación del prototipo: RF-06 puede implementarse mediante una consulta analítica básica.
+* **Formato Narrativo:**
+  > *"Ocurre la caída de un nodo o zona de disponibilidad en plena operación de producción; el balanceador y el orquestador aíslan el fallo y redirigen el tráfico a las réplicas en menos de 30 segundos, acumulando menos de 5 minutos mensuales de inactividad no programada."*
+
+---
+
+### QA-03 — Escalabilidad (Scalability)
+
+#### Escenario 3.A: Absorción de Picos Masivos por Disrupciones Globales
+* **Formato Estructurado:**
+  | Dimensión | Especificación |
+  | :--- | :--- |
+  | **Fuente del estímulo** | Picos de tráfico semanales (domingo-lunes / jueves-viernes) o disrupciones climáticas masivas (tormentas de nieve o huelgas aéreas). |
+  | **Estímulo** | Incremento abrupto del tráfico transaccional y consultas de estado de 500% sobre la carga base en un lapso de 10 minutos. |
+  | **Artefacto** | Clúster de Microservicios, Cola de Mensajería y Capa de Caché. |
+  | **Entorno** | Régimen de alta concurrencia con 2 millones de usuarios activos semanales. |
+  | **Respuesta** | Autoescalado horizontal elástico de instancias de servicios sin estado, amortiguación de eventos pesados en colas de mensajería y absorción de lecturas en Redis. |
+  | **Medida de respuesta** | Cero pérdida de eventos de reserva, tasa de errores $5xx < 0.05\%$, y latencia web mantenida bajo 1.2 segundos durante todo el pico. |
+
+* **Formato Narrativo:**
+  > *"Una tormenta masiva provoca un pico del 500% en las solicitudes de usuarios que verifican vuelos cancelados; el sistema dispara el autoescalado horizontal y encola tareas asíncronas, procesando el 100% de las reservas sin caídas de servicio."*
+
+---
+
+### QA-04 — Interoperabilidad (Interoperability)
+
+#### Escenario 4.A: Integración con Nuevos Proveedores de Viaje y Transporte
+* **Formato Estructurado:**
+  | Dimensión | Especificación |
+  | :--- | :--- |
+  | **Fuente del estímulo** | Desarrollador / Equipo de Integraciones. |
+  | **Estímulo** | Requerimiento de conectar un nuevo intercambio de aerolíneas, cadena hotelera o red ferroviaria con APIs propietarias. |
+  | **Artefacto** | Capa de Adaptadores Externos (*Anti-Corruption Layer - ACL*) del Servicio de Itinerarios. |
+  | **Entorno** | Entorno de desarrollo y pruebas de integración. |
+  | **Respuesta** | Se implementa un nuevo adaptador que traduce los contratos del proveedor a los modelos canónicos internos de Trotamundos sin modificar el dominio central de reservas. |
+  | **Medida de respuesta** | Tiempo total de desarrollo, prueba y puesta en producción del nuevo adaptador **menor a 3 días-persona**, sin impactos ni regresiones en los servicios core existentes. |
+
+* **Formato Narrativo:**
+  > *"El equipo de ingeniería integra un nuevo proveedor de trenes de alta velocidad; gracias a la capa de adaptadores (ACL), la integración se concluye y prueba en menos de 3 días-persona sin alterar el código de itinerarios ni de base de datos."*
+
+---
+
+### QA-05 — Seguridad y Privacidad (Security & Privacy)
+
+#### Escenario 5.A: Acceso Seguro a Correo y Control de Itinerarios Compartidos
+* **Formato Estructurado:**
+  | Dimensión | Especificación |
+  | :--- | :--- |
+  | **Fuente del estímulo** | Usuario no autorizado o atacante externo. |
+  | **Estímulo** | Intento de acceder al itinerario privado de un viajero o intentar reutilizar un enlace compartido expirado o manipulado. |
+  | **Artefacto** | API Gateway, Servicio de Autenticación/Autorización y Enlaces Firmados (HMAC). |
+  | **Entorno** | Operación habitual expuesta a Internet vía HTTPS/TLS 1.3. |
+  | **Respuesta** | Verificación estricta de claims en token JWT; rechazo de enlaces expirados o con firma inválida; acceso denegado con código HTTP 403/401; registro del incidente en logs de auditoría sin exponer datos de identificación personal (PII). |
+  | **Medida de respuesta** | $100\%$ de los accesos ilegítimos son bloqueados; **0 accesos indebidos a datos privados de terceros**; tokens de delegación de correo OAuth almacenados con cifrado en reposo (AES-256). |
+
+* **Formato Narrativo:**
+  > *"Un usuario intenta visualizar un itinerario ajeno utilizando un enlace temporal caducado; el sistema valida la firma criptográfica, comprueba la expiración, rechaza la solicitud retornando HTTP 403 Forbidden y audita el intento sin comprometer datos personales."*
+
+---
+
+### QA-06 — Evolucionabilidad y Mantenibilidad (Evolvability)
+
+#### Escenario 6.A: Incorporación de Nuevas Modalidades de Transporte
+* **Formato Estructurado:**
+  | Dimensión | Especificación |
+  | :--- | :--- |
+  | **Fuente del estímulo** | Equipo de Desarrollo y Arquitectura. |
+  | **Estímulo** | Necesidad del negocio de soportar reservas de ferries marítimos o servicios de transporte compartido. |
+  | **Artefacto** | Modelo de dominio de reservas (arquitectura hexagonal / puertos y adaptadores). |
+  | **Entorno** | Mantenimiento evolutivo del código fuente. |
+  | **Respuesta** | Extensión de la jerarquía polimórfica de reservas implementando la interfaz común de transporte y contratos OpenAPI. |
+  | **Medida de respuesta** | Incorporación completada en **menos de 4 días-persona**, sin modificaciones a la estructura de la base de datos de viajes existentes y con una cobertura de pruebas unitarias $> 85\%$. |
+
+* **Formato Narrativo:**
+  > *"Se requiere agregar soporte para transporte en ferry; el equipo implementa el nuevo subtipo en la capa de dominio en menos de 4 días-persona sin tocar la lógica de agregación de viajes ni quebrar los contratos de API vigentes."*
+
+---
+
+### QA-07 — Usabilidad e Internacionalización (Usability & i18n)
+
+#### Escenario 7.A: Experiencia Móvil Enriquecida con Contexto Geográfico
+* **Formato Estructurado:**
+  | Dimensión | Especificación |
+  | :--- | :--- |
+  | **Fuente del estímulo** | Viajero situado en una ciudad o país de destino con idioma y huso horario diferentes al de su origen. |
+  | **Estímulo** | Apertura de la aplicación móvil con permiso de geolocalización (GPS) activo. |
+  | **Artefacto** | Mobile BFF y Servicio de Localización/Itinerario. |
+  | **Entorno** | Viajero en tránsito en el extranjero con roaming de datos. |
+  | **Respuesta** | La aplicación detecta la posición por GPS, adapta la presentación de horarios al huso horario local, muestra las reservas inmediatas y formatea las tarifas en la moneda de preferencia del viajero. |
+  | **Medida de respuesta** | El panel contextual de "próximo paso del viaje" se presenta completamente adaptado en **menos de 1 segundo**, sin requerir configuración manual por parte del usuario. |
+
+* **Formato Narrativo:**
+  > *"Un viajero aterriza en Tokio y abre su aplicación; la plataforma reconoce su localización GPS y presenta el check-in de su hotel en hora local japonesa y con direcciones precisas en menos de 1 segundo."*
+
+---
+
+## 4. Árbol de Utilidad (Utility Tree)
+
+El **Árbol de Utilidad** es la herramienta central del método ATAM (*Architecture Tradeoff Analysis Method*) del SEI para traducir los objetivos de alto nivel en escenarios concretos y priorizarlos bidimensionalmente según:
+1. **Importancia para el Negocio (Business Value):** **H** (High / Alta), **M** (Medium / Media), **L** (Low / Baja).
+2. **Dificultad o Riesgo Técnico (Technical Risk):** **H** (High / Alta), **M** (Medium / Media), **L** (Low / Baja).
+
+Los escenarios calificados con **(H, H)** son formalmente los **Drivers Arquitectónicos Críticos** que conducen las decisiones fundamentales del diseño ADD.
+
+### 4.1. Estructura Jerárquica del Árbol de Utilidad (Mermaid)
+
+```mermaid
+graph TD
+    Root["🌲 Utilidad General de Trotamundos"] --> QA_Perf["Rendimiento (Performance)"]
+    Root --> QA_Avail["Disponibilidad (Availability)"]
+    Root --> QA_Scale["Escalabilidad (Scalability)"]
+    Root --> QA_Sec["Seguridad y Privacidad (Security)"]
+    Root --> QA_Inter["Interoperabilidad (Interoperability)"]
+    Root --> QA_Evol["Evolucionabilidad (Evolvability)"]
+    Root --> QA_Usab["Usabilidad / i18n (Usability)"]
+
+    QA_Perf --> LatWeb["Latencia Web"]
+    QA_Perf --> LatMobile["FCP Móvil"]
+    QA_Perf --> LatSync["Latencia Actualizaciones Externas"]
+    LatWeb --> ESC_01["QA-01.A: Respuesta Web < 800ms (H, H)"]
+    LatMobile --> ESC_02["QA-01.B: FCP Móvil < 1.4s (H, M)"]
+    LatSync --> ESC_03["QA-01.C: Sync Externa < 5min (H, M)"]
+
+    QA_Avail --> Failover["Tolerancia a Fallos"]
+    Failover --> ESC_04["QA-02.A: Max 5 min/mes caída (99.988%) (H, H)"]
+
+    QA_Scale --> Elasticity["Elasticidad ante Picos"]
+    Elasticity --> ESC_05["QA-03.A: Absorber 500% pico por disrupciones (H, H)"]
+
+    QA_Sec --> AuthAccess["Control de Acceso y Enlaces"]
+    QA_Sec --> PrivacyData["Privacidad PII / OAuth2"]
+    AuthAccess --> ESC_06["QA-05.A: Enlaces compartidos firmados (H, H)"]
+    PrivacyData --> ESC_07["QA-05.B: Cero passwords guardadas OAuth2 (H, M)"]
+
+    QA_Inter --> Adapters["Adaptadores de Proveedores"]
+    Adapters --> ESC_08["QA-04.A: Nuevo proveedor en < 3 días (M, M)"]
+
+    QA_Evol --> Modularity["Extensibilidad de Transportes"]
+    Modularity --> ESC_09["QA-06.A: Nuevo transporte en < 4 días (M, M)"]
+
+    QA_Usab --> GeoContext["Contextualización Móvil GPS"]
+    GeoContext --> ESC_10["QA-07.A: Interfaz adaptada por GPS < 1s (M, L)"]
+
+    classDef critical fill:#ffdddd,stroke:#cc0000,stroke-width:2px;
+    class ESC_01,ESC_04,ESC_05,ESC_06 critical;
+```
+
+---
+
+### 4.2. Matriz de Priorización Bidimensional
+
+| Atributo de Calidad | Sub-atributo / Refinamiento | ID Escenario | Escenario Resumido | Prioridad (Negocio, Riesgo) | ¿Es Driver Crítico? |
+| :--- | :--- | :--- | :--- | :---: | :---: |
+| **Rendimiento** | Latencia de lectura Web | **QA-01.A** | Consulta de itinerario web respondida en $< 800\text{ ms}$. | **(H, H)** | ⭐ **SÍ** |
+| **Rendimiento** | Latencia de arranque Móvil | **QA-01.B** | First Contentful Paint en app móvil $< 1.4\text{ s}$. | **(H, M)** | No |
+| **Rendimiento** | Latencia de ingestión asíncrona | **QA-01.C** | Actualización externa reflejada en $< 5\text{ minutos}$. | **(H, M)** | No |
+| **Disponibilidad** | Resiliencia y Failover | **QA-02.A** | Máximo $5\text{ min/mes}$ de inactividad no programada ($99.988\%$). | **(H, H)** | ⭐ **SÍ** |
+| **Escalabilidad** | Elasticidad bajo demanda | **QA-03.A** | Absorber picos masivos del $500\%$ por contingencias climáticas. | **(H, H)** | ⭐ **SÍ** |
+| **Seguridad** | Autorización granular y enlaces | **QA-05.A** | Itinerarios compartidos accesibles solo con enlaces firmados válidos. | **(H, H)** | ⭐ **SÍ** |
+| **Seguridad** | Privacidad de credenciales | **QA-05.B** | Acceso a correo vía OAuth2 sin persistir passwords externas. | **(H, M)** | No |
+| **Interoperabilidad** | Acoplamiento a terceros | **QA-04.A** | Incorporar API de proveedor turístico en $< 3\text{ días-persona}$. | **(M, M)** | No |
+| **Evolucionabilidad** | Extensibilidad del modelo | **QA-06.A** | Incorporar nuevo medio de transporte (trenes/buses) en $< 4\text{ días-persona}$. | **(M, M)** | No |
+| **Usabilidad** | Geolocalización contextual | **QA-07.A** | Despliegue de itinerario adaptado por GPS en $< 1\text{ s}$. | **(M, L)** | No |
+
+---
+
+## 5. Drivers Críticos Prioritarios para las Iteraciones ADD
+
+Con base en la priorización formal del Árbol de Utilidad y los requerimientos funcionales nucleares, se establecen los siguientes drivers rectores inmutables:
+
+1. **Drivers Críticos Primarios (Prioridad H, H):**
+   * **QA-01.A:** Latencia de lectura en interfaz web $< 800\text{ ms}$.
+   * **QA-02.A:** Disponibilidad $99.988\%$ (máx. 5 min de inactividad mensual).
+   * **QA-03.A:** Escalabilidad y absorción elástica de picos (2M WAU, 15M cuentas, $500\%$ ante disrupciones).
+   * **QA-05.A:** Seguridad en el acceso compartido y aislamiento de datos de usuarios.
+   * **RF-08:** Módulo avanzado de soporte interactivo (Chatbot con derivación a agencia).
+
+2. **Drivers Secundarios (Prioridad H, M y M, M):**
+   * **QA-01.B & QA-01.C:** FCP móvil $< 1.4\text{ s}$ e ingestión de correo $< 5\text{ min}$.
+   * **QA-04.A & QA-06.A:** Integración fluida con APIs de proveedores y extensibilidad a nuevos transportes mediante adaptadores desacoplados.
+   * **RF-01, RF-02, RF-03, RF-04, RF-05, RF-06 y RF-07:** Funcionalidades de escaneo, whitelisting, gestión manual, ciclo de vida, compartición y consultas analíticas de monetización.

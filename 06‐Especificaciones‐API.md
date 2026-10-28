@@ -1,28 +1,61 @@
 # 06. Especificaciones de API (Spec-driven Development)
 
-En alineación con la metodología **Spec-driven Development**, este documento consolida los contratos de datos en formato JSON para el prototipo. Estos esquemas permiten desacoplar el desarrollo del backend y frontend, facilitando la integración del equipo.
+En rigurosa alineación con el enfoque **Spec-driven Development** exigido en el pliego del proyecto y las recomendaciones de Newman (*Building Microservices*, Cap. 5), la arquitectura define contratos de interfaz formales y exhaustivos antes de iniciar la implementación del prototipo. 
+
+Estos contratos desacoplan el desarrollo del frontend (Web/Mobile) del backend, habilitan la creación de mocks de integración temprana, garantizan la seguridad mediante autenticación basada en tokens JWT y protegen las mutaciones mediante claves de idempotencia.
 
 ---
 
-## 1. Módulo de Gestión de Itinerarios y Reservas
+## 1. Módulo de Gestión de Itinerarios y Ciclo de Vida del Viaje
 
-### 1.1. Crear Reserva Manual
-* **Endpoint:** `POST /api/v1/reservas`
-* **Descripción:** Registrar manualmente una reserva de vuelo, hotel o transporte en el sistema.
+### 1.1. Crear o Agrupar un Viaje (Trip Lifecycle - RF-05)
+* **Endpoint:** `POST /api/v1/viajes`
+* **Cabeceras:** `Authorization: Bearer <JWT>`, `Idempotency-Key: <UUID>`
+* **Descripción:** Crea una nueva entidad de viaje para agrupar reservas relacionadas por fechas y destino.
 
 **Request Body (JSON):**
 ```json
 {
-  "usuarioId": "usr_12345",
-  "tipoReserva": "HOTEL",
-  "proveedor": "Hotel Plaza",
-  "codigoConfirmacion": "HP-99812",
-  "fechaInicio": "2026-11-01T15:00:00Z",
-  "fechaFin": "2026-11-05T11:00:00Z",
+  "usuarioId": "usr_9812a3",
+  "nombreViaje": "Gira Europea 2026",
+  "destinoPrincipal": "Madrid, España",
+  "fechaInicio": "2026-11-10",
+  "fechaFin": "2026-11-25"
+}
+```
+
+**Response (201 Created):**
+```json
+{
+  "viajeId": "vj_5501",
+  "nombreViaje": "Gira Europea 2026",
+  "estado": "ACTIVO",
+  "creadoEn": "2026-10-28T18:00:00Z"
+}
+```
+
+---
+
+### 1.2. Crear Reserva Manual (RF-04)
+* **Endpoint:** `POST /api/v1/reservas`
+* **Cabeceras:** `Authorization: Bearer <JWT>`, `Idempotency-Key: <UUID>`
+* **Descripción:** Permite al viajero registrar manualmente una reserva de vuelo, hotel, auto, tren o autobús.
+
+**Request Body (JSON):**
+```json
+{
+  "viajeId": "vj_5501",
+  "tipoReserva": "VUELO",
+  "proveedor": "Iberia",
+  "codigoConfirmacion": "IB-7412A",
+  "fechaInicio": "2026-11-10T08:30:00Z",
+  "fechaFin": "2026-11-10T20:15:00Z",
   "detalles": {
-    "ciudad": "Buenos Aires",
-    "habitacion": "Doble Standard",
-    "direccion": "Av. Corrientes 1234"
+    "origen": "EZE",
+    "destino": "MAD",
+    "numeroVuelo": "IB6844",
+    "asiento": "14A",
+    "terminal": "T4"
   }
 }
 ```
@@ -30,32 +63,50 @@ En alineación con la metodología **Spec-driven Development**, este documento c
 **Response (201 Created):**
 ```json
 {
-  "reservaId": "res_9901",
+  "reservaId": "res_8819",
+  "viajeId": "vj_5501",
   "estado": "CONFIRMADA",
-  "mensaje": "Reserva agregada exitosamente al itinerario."
+  "agregadaManualmente": true,
+  "mensaje": "Reserva asociada exitosamente al viaje vj_5501."
 }
 ```
 
-### 1.2. Obtener Itinerario Consolidado
+---
+
+### 1.3. Consultar Itinerario Consolidado del Usuario (QA-01.A — Latencia $< 800\text{ ms}$)
 * **Endpoint:** `GET /api/v1/itinerarios/{usuarioId}`
-* **Descripción:** Consulta la lista de viajes y reservas agrupadas del usuario.
+* **Cabeceras:** `Authorization: Bearer <JWT>`, `Accept: application/json`
+* **Descripción:** Retorna todos los viajes activos y sus reservas asociadas, resuelto directamente desde la caché distribuida Redis ($< 20\text{ ms}$).
 
 **Response (200 OK):**
 ```json
 {
-  "usuarioId": "usr_12345",
-  "viajes": [
+  "usuarioId": "usr_9812a3",
+  "timestamp": "2026-10-28T18:05:00Z",
+  "origenDatos": "CACHE_HIT",
+  "viajesActivos": [
     {
-      "viajeId": "vj_789",
-      "nombreViaje": "Vacaciones Buenos Aires",
-      "fechaInicio": "2026-11-01",
-      "fechaFin": "2026-11-05",
+      "viajeId": "vj_5501",
+      "nombreViaje": "Gira Europea 2026",
+      "destinoPrincipal": "Madrid, España",
+      "fechaInicio": "2026-11-10",
+      "fechaFin": "2026-11-25",
+      "estado": "ACTIVO",
+      "totalReservas": 1,
       "reservas": [
         {
-          "reservaId": "res_9901",
-          "tipo": "HOTEL",
-          "proveedor": "Hotel Plaza",
-          "estado": "CONFIRMADA"
+          "reservaId": "res_8819",
+          "tipoReserva": "VUELO",
+          "proveedor": "Iberia",
+          "codigoConfirmacion": "IB-7412A",
+          "estado": "CONFIRMADA",
+          "fechaInicio": "2026-11-10T08:30:00Z",
+          "fechaFin": "2026-11-10T20:15:00Z",
+          "detalles": {
+            "origen": "EZE",
+            "destino": "MAD",
+            "numeroVuelo": "IB6844"
+          }
         }
       ]
     }
@@ -65,55 +116,170 @@ En alineación con la metodología **Spec-driven Development**, este documento c
 
 ---
 
-## 2. Módulo Avanzado: Asistente Virtual (Chatbot)
+### 1.4. Archivar o Completar un Viaje (RF-05)
+* **Endpoint:** `PUT /api/v1/viajes/{viajeId}/archivar`
+* **Cabeceras:** `Authorization: Bearer <JWT>`
+* **Descripción:** Archiva el viaje una vez completado, retirándolo de la vista principal del usuario.
 
-### 2.1. Interacción con el Chatbot
-* **Endpoint:** `POST /api/v1/chatbot/consulta`
-* **Descripción:** Recibe las preguntas del viajero para resolver dudas de Nivel 1 o escalar situaciones complejas.
+**Response (200 OK):**
+```json
+{
+  "viajeId": "vj_5501",
+  "estado": "ARCHIVADO",
+  "archivadoEn": "2026-10-28T18:10:00Z",
+  "mensaje": "El viaje fue archivado y removido del panel principal."
+}
+```
+
+---
+
+## 2. Módulo de Seguridad y Compartición de Itinerarios (RF-06 & QA-05.A)
+
+### 2.1. Generar Enlace Temporal Firmado para Compartir
+* **Endpoint:** `POST /api/v1/viajes/{viajeId}/compartir`
+* **Cabeceras:** `Authorization: Bearer <JWT>`
+* **Descripción:** Genera una URL efímera firmada con HMAC-SHA256 con fecha de expiración para compartir el itinerario de forma segura con terceros autorizados o redes sociales.
 
 **Request Body (JSON):**
 ```json
 {
-  "usuarioId": "usr_12345",
-  "reservaId": "res_9901",
-  "mensajeUsuario": "¿Puedo cambiar la fecha de mi check-in?"
+  "horasValidez": 72,
+  "permisos": "SOLO_LECTURA",
+  "ocultarPrecios": true
 }
 ```
 
-**Response (200 OK - Atención Nivel 1 Automática):**
+**Response (201 Created):**
 ```json
 {
-  "consultaId": "cst_4401",
-  "respuestaBot": "Puedes modificar la fecha de check-in hasta 24 horas antes sin costo desde la sección de Gestión Manual.",
+  "viajeId": "vj_5501",
+  "enlaceUrl": "https://trotamundos.com/compartido/tk_sec_78a192bfd90e?exp=1793400000&sig=4f1a2...",
+  "expiraEn": "2026-10-31T18:00:00Z",
+  "token": "tk_sec_78a192bfd90e"
+}
+```
+
+### 2.2. Visualizar Itinerario Compartido (Acceso Público Autorizado)
+* **Endpoint:** `GET /api/v1/compartido/{token}`
+* **Descripción:** Permite a una persona externa autorizada consultar el itinerario compartido. Valida que el enlace no esté vencido ni haya sido revocado por el dueño.
+
+**Response (200 OK):**
+```json
+{
+  "nombreViajero": "Nicola",
+  "nombreViaje": "Gira Europea 2026",
+  "destino": "Madrid, España",
+  "vigenciaValida": true,
+  "reservas": [
+    {
+      "tipo": "VUELO",
+      "proveedor": "Iberia",
+      "salida": "2026-11-10T08:30:00Z",
+      "llegada": "2026-11-10T20:15:00Z"
+    }
+  ]
+}
+```
+
+---
+
+## 3. Módulo de Filtros y Configuración de Correo (RF-01 & RF-02)
+
+### 3.1. Configurar Whitelist de Remitentes Seguros
+* **Endpoint:** `POST /api/v1/usuarios/{usuarioId}/filtros-correo`
+* **Cabeceras:** `Authorization: Bearer <JWT>`
+* **Descripción:** Establece la lista de remitentes y dominios confiables para procesar confirmaciones de viaje.
+
+**Request Body (JSON):**
+```json
+{
+  "remitentesPermitidos": [
+    "reservas@iberia.com",
+    "confirmations@booking.com",
+    "receipts@airbnb.com"
+  ],
+  "ignorarPromocionales": true
+}
+```
+
+**Response (200 OK):**
+```json
+{
+  "usuarioId": "usr_9812a3",
+  "totalRemitentesActivos": 3,
+  "actualizadoEn": "2026-10-28T18:15:00Z"
+}
+```
+
+---
+
+## 4. Módulo Avanzado: Asistente Virtual (Chatbot - Opción B)
+
+### 4.1. Interacción con el Chatbot (Nivel 1 y Clasificación de Intenciones)
+* **Endpoint:** `POST /api/v1/chatbot/consulta`
+* **Cabeceras:** `Authorization: Bearer <JWT>`
+* **Descripción:** Recibe consultas del viajero, clasifica la intención mediante motor de reglas y resuelve consultas simples de forma autónoma.
+
+**Request Body (JSON):**
+```json
+{
+  "usuarioId": "usr_9812a3",
+  "reservaId": "res_8819",
+  "mensajeUsuario": "¿Puedo agregar equipaje de mano a mi vuelo de Iberia?"
+}
+```
+
+**Response (200 OK — Resolución Nivel 1 Automática):**
+```json
+{
+  "consultaId": "cst_10492",
+  "respuestaBot": "Tu tarifa incluye un equipaje de mano de hasta 10 kg y una mochila personal. Si deseas despachar bodega adicional, puedes hacerlo con un 20% de descuento desde el portal de Iberia.",
   "requiereDerivacion": false,
   "agenciaDestino": null
 }
 ```
 
-**Response (200 OK - Derivación por Caso Complejo):**
+**Response (200 OK — Derivación por Complejidad Alta):**
 ```json
 {
-  "consultaId": "cst_4402",
-  "respuestaBot": "Tu solicitud de reembolso parcial requiere atención personalizada. Redirigiendo sesión a tu agencia...",
+  "consultaId": "cst_10493",
+  "respuestaBot": "Tu solicitud de cancelación con reembolso total requiere autorización especial. Transferimos tu caso a tu agencia de viajes preferida.",
   "requiereDerivacion": true,
-  "agenciaDestino": "Agencia Central de Viajes",
-  "ticketDerivacion": "TCK-88201"
+  "agenciaDestino": "Agencia Viajes Tandil",
+  "ticketDerivacion": "TCK-44102",
+  "tiempoEstimadoRespuesta": "15 minutos"
 }
 ```
 
-### 2.2. Webhook / Mock de Integración con Agencia
+---
+
+### 4.2. Webhook de Derivación a la Agencia Preferida (Integración Externa)
 * **Endpoint:** `POST /api/v1/agencia/derivacion`
-* **Descripción:** Endpoint simulado que recibe la transferencia del contexto del usuario para ser atendido por la agencia externa.
+* **Cabeceras:** `Authorization: Bearer <SERVICE_TOKEN>`, `Idempotency-Key: <UUID>`
+* **Descripción:** Endpoint simulado / webhook consumido por el sistema de soporte externo de la agencia, transfiriendo el ticket y el contexto completo del viajero.
 
 **Request Body (JSON):**
 ```json
 {
-  "ticketDerivacion": "TCK-88201",
-  "usuarioId": "usr_12345",
-  "reservaId": "res_9901",
-  "historialBot": [
-    "Usuario: Quiero cancelar con reembolso",
-    "Bot: Derivando caso a la agencia"
+  "ticketDerivacion": "TCK-44102",
+  "idempotencyKey": "8c42bb12-9238-4e11-a89c-5ef8081234aa",
+  "usuario": {
+    "usuarioId": "usr_9812a3",
+    "nombre": "Nicola Satragni",
+    "email": "nicola@example.com",
+    "telefono": "+54 9 2494 123456"
+  },
+  "reservaAfectada": {
+    "reservaId": "res_8819",
+    "proveedor": "Iberia",
+    "codigoConfirmacion": "IB-7412A",
+    "tipo": "VUELO"
+  },
+  "motivoDerivacion": "Cancelación por fuerza mayor con solicitud de reembolso",
+  "historialConversacion": [
+    {"emisor": "USUARIO", "texto": "Mi vuelo fue reprogramado y coincide con otro evento."},
+    {"emisor": "BOT", "texto": "¿Deseas solicitar reembolso o cambio de fecha?"},
+    {"emisor": "USUARIO", "texto": "Quiero cancelación con reembolso total a mi tarjeta."}
   ]
 }
 ```
@@ -121,64 +287,182 @@ En alineación con la metodología **Spec-driven Development**, este documento c
 **Response (200 OK):**
 ```json
 {
+  "ticketDerivacion": "TCK-44102",
   "estado": "RECIBIDO",
-  "mensaje": "Caso asignado exitosamente a un agente de la agencia externa."
+  "agenteAsignado": "Operador_Agencia_04",
+  "mensaje": "Ticket registrado en la mesa de ayuda externa con prioridad Alta."
 }
 ```
 
 ---
 
-## 3. Reglas Comunes de Autenticación
+## 5. Módulo de Analítica de Datos y Monetización (RF-07 & CRN-01)
 
-* Los endpoints requieren un JWT válido, excepto el endpoint de webhook entre servicios.
-* La identidad del usuario debe obtenerse preferentemente del token. El campo `usuarioId` de los ejemplos se acepta solo si coincide con el usuario autenticado.
-* El usuario autenticado solo puede consultar o modificar sus propios viajes y reservas.
-* La API de la agencia debe validar autenticación y la clave de idempotencia de la derivación.
+### 5.1. Consulta Analítica de Tendencias y Destinos Populares
+* **Endpoint:** `GET /api/v1/analitica/tendencias`
+* **Cabeceras:** `Authorization: Bearer <DATA_TEAM_TOKEN>`
+* **Descripción:** Consulta agregada OLAP que corre sobre el Data Mart analítico desacoplado, sin impactar el rendimiento de la base transaccional de usuarios.
 
-## 4. Validaciones Básicas
+**Query Parameters:**
+* `desde`: `2026-01-01`
+* `hasta`: `2026-10-28`
+* `metrica`: `CANCELACIONES,DESTINOS_TOP`
 
-| Endpoint | Campo | Validación |
-|---|---|---|
-| Crear reserva | `tipoReserva` | Obligatorio; `HOTEL`, `AUTO`, `VUELO`, `TREN` o `AUTOBUS`. |
-| Crear reserva | `proveedor` | Obligatorio; entre 1 y 100 caracteres. |
-| Crear reserva | `codigoConfirmacion` | Obligatorio; entre 1 y 100 caracteres. |
-| Crear reserva | `fechaInicio` | Obligatoria; fecha ISO válida y anterior o igual a `fechaFin`. |
-| Crear reserva | `fechaFin` | Opcional; fecha ISO válida posterior a `fechaInicio`. |
-| Consulta chatbot | `mensajeUsuario` | Obligatorio; máximo 2000 caracteres. |
-| Consulta chatbot | `reservaId` | Debe existir y pertenecer al usuario autenticado. |
-| Derivación | `ticketDerivacion` | Obligatorio; debe haber sido generado previamente por el chatbot. |
-| Derivación | `historialBot` | Máximo 100 mensajes; cada mensaje de máximo 4000 caracteres. |
-
-## 5. Idempotencia
-
-Las operaciones `POST` que crean reservas o derivaciones deben aceptar un encabezado:
-
-```text
-Idempotency-Key: identificador-unico
-```
-
-Si se reintenta la operación con la misma clave y los mismos datos, no debe duplicarse el recurso. Si se reutiliza la misma clave con datos distintos, se responde `409 Conflict`.
-
-## 6. Errores Comunes
-
-Todas las respuestas de error deben tener una estructura similar:
-
+**Response (200 OK):**
 ```json
 {
-  "codigo": "VALIDATION_ERROR",
-  "mensaje": "El campo fechaInicio es obligatorio",
-  "requestId": "req-001"
+  "rango": "2026-01-01 / 2026-10-28",
+  "totalViajesAnalizados": 1420500,
+  "destinosMasFrecuentes": [
+    {"ciudad": "Madrid", "totalReservas": 340200, "tasaCancelacion": "4.2%"},
+    {"ciudad": "Miami", "totalReservas": 289100, "tasaCancelacion": "7.8%"},
+    {"ciudad": "Roma", "totalReservas": 195400, "tasaCancelacion": "3.1%"}
+  ],
+  "patronesClimaticos": {
+    "alertaEventosExtremos": 12,
+    "picoCancelacionesSemanal": "Jueves-Viernes"
+  }
 }
 ```
 
-### Códigos HTTP
+---
 
-* `400 Bad Request`: datos inválidos.
-* `401 Unauthorized`: no existe sesión válida.
-* `403 Forbidden`: la sesión existe, pero no tiene permiso sobre el recurso.
-* `404 Not Found`: el recurso no existe o no está disponible para el usuario.
-* `409 Conflict`: conflicto de estado o reutilización incorrecta de la clave de idempotencia.
-* `429 Too Many Requests`: se excedió el límite de solicitudes.
-* `503 Service Unavailable`: la agencia, correo o proveedor externo no está disponible.
+## 6. Estándar de Errores y Códigos HTTP de Respuesta
 
-Ante un error temporal, el cliente puede reintentar con espera progresiva. Ante errores permanentes, como datos inválidos o autorización denegada, el reintento no es necesario.
+Todas las respuestas de error respetan el estándar RFC 7807 (*Problem Details for HTTP APIs*):
+
+```json
+{
+  "tipo": "https://trotamundos.com/errores/validation-error",
+  "codigo": "VALIDATION_ERROR",
+  "titulo": "Los parámetros enviados no superaron las reglas de validación.",
+  "status": 400,
+  "detalle": "El campo 'fechaInicio' debe ser una fecha ISO 8601 válida y anterior a 'fechaFin'.",
+  "instancia": "/api/v1/reservas",
+  "requestId": "req_88192a_99b"
+}
+```
+
+### Tabla de Códigos de Estado HTTP
+| Código HTTP | Significado | Escenario de Aplicación |
+| :---: | :--- | :--- |
+| **200 OK** | Éxito | Consultas `GET` exitosas, respuestas del Chatbot o derivaciones aceptadas. |
+| **201 Created** | Creado | Creación exitosa de Viajes, Reservas manuales o Enlaces Compartidos. |
+| **400 Bad Request** | Solicitud Inválida | Payload JSON malformado o campos obligatorios ausentes. |
+| **401 Unauthorized** | No Autenticado | Token JWT ausente, expirado o con firma criptográfica inválida. |
+| **403 Forbidden** | Acceso Denegado | Usuario intentando acceder al itinerario o reserva de otro usuario (autorización RBAC). |
+| **404 Not Found** | No Encontrado | Reserva, viaje o enlace temporal inexistente. |
+| **409 Conflict** | Conflicto / Idempotencia | Reutilización de una `Idempotency-Key` previa enviando datos diferentes. |
+| **429 Too Many Requests** | Límite de Tasa Excedido | Exceso del rate-limiting configurado en el API Gateway para prevenir abusos. |
+| **503 Service Unavailable** | Servicio No Disponible | Dependencia externa (agencia o aerolínea) caída y Circuit Breaker abierto (*fail-fast*). |
+
+---
+
+## 7. Extracto de Contrato OpenAPI 3.0 (YAML)
+
+A continuación se presenta un extracto canónico de la especificación contractual OpenAPI 3.0 que gobierna el prototipo bajo **Spec-driven Development**:
+
+```yaml
+openapi: 3.0.3
+info:
+  title: Trotamundos API Gateway Contracts
+  version: 1.0.0
+  description: Contratos de interfaz formales para la plataforma de gestión de viajes Trotamundos.
+paths:
+  /api/v1/itinerarios/{usuarioId}:
+    get:
+      summary: Obtener itinerario consolidado de un usuario
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: usuarioId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Itinerario recuperado exitosamente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItinerarioConsolidado'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /api/v1/chatbot/consulta:
+    post:
+      summary: Realizar consulta interactiva al Asistente Virtual
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConsultaChatbotRequest'
+      responses:
+        '200':
+          description: Respuesta del chatbot generada o ticket de derivación emitido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsultaChatbotResponse'
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    ItinerarioConsolidado:
+      type: object
+      required:
+        - usuarioId
+        - viajesActivos
+      properties:
+        usuarioId:
+          type: string
+        origenDatos:
+          type: string
+          enum: [CACHE_HIT, CACHE_MISS]
+        viajesActivos:
+          type: array
+          items:
+            type: object
+    ConsultaChatbotRequest:
+      type: object
+      required:
+        - usuarioId
+        - mensajeUsuario
+      properties:
+        usuarioId:
+          type: string
+        reservaId:
+          type: string
+        mensajeUsuario:
+          type: string
+          maxLength: 2000
+    ConsultaChatbotResponse:
+      type: object
+      required:
+        - consultaId
+        - respuestaBot
+        - requiereDerivacion
+      properties:
+        consultaId:
+          type: string
+        respuestaBot:
+          type: string
+        requiereDerivacion:
+          type: boolean
+        agenciaDestino:
+          type: string
+          nullable: true
+        ticketDerivacion:
+          type: string
+          nullable: true
+```
