@@ -125,3 +125,60 @@ En alineación con la metodología **Spec-driven Development**, este documento c
   "mensaje": "Caso asignado exitosamente a un agente de la agencia externa."
 }
 ```
+
+---
+
+## 3. Reglas Comunes de Autenticación
+
+* Los endpoints requieren un JWT válido, excepto el endpoint de webhook entre servicios.
+* La identidad del usuario debe obtenerse preferentemente del token. El campo `usuarioId` de los ejemplos se acepta solo si coincide con el usuario autenticado.
+* El usuario autenticado solo puede consultar o modificar sus propios viajes y reservas.
+* La API de la agencia debe validar autenticación y la clave de idempotencia de la derivación.
+
+## 4. Validaciones Básicas
+
+| Endpoint | Campo | Validación |
+|---|---|---|
+| Crear reserva | `tipoReserva` | Obligatorio; `HOTEL`, `AUTO`, `VUELO`, `TREN` o `AUTOBUS`. |
+| Crear reserva | `proveedor` | Obligatorio; entre 1 y 100 caracteres. |
+| Crear reserva | `codigoConfirmacion` | Obligatorio; entre 1 y 100 caracteres. |
+| Crear reserva | `fechaInicio` | Obligatoria; fecha ISO válida y anterior o igual a `fechaFin`. |
+| Crear reserva | `fechaFin` | Opcional; fecha ISO válida posterior a `fechaInicio`. |
+| Consulta chatbot | `mensajeUsuario` | Obligatorio; máximo 2000 caracteres. |
+| Consulta chatbot | `reservaId` | Debe existir y pertenecer al usuario autenticado. |
+| Derivación | `ticketDerivacion` | Obligatorio; debe haber sido generado previamente por el chatbot. |
+| Derivación | `historialBot` | Máximo 100 mensajes; cada mensaje de máximo 4000 caracteres. |
+
+## 5. Idempotencia
+
+Las operaciones `POST` que crean reservas o derivaciones deben aceptar un encabezado:
+
+```text
+Idempotency-Key: identificador-unico
+```
+
+Si se reintenta la operación con la misma clave y los mismos datos, no debe duplicarse el recurso. Si se reutiliza la misma clave con datos distintos, se responde `409 Conflict`.
+
+## 6. Errores Comunes
+
+Todas las respuestas de error deben tener una estructura similar:
+
+```json
+{
+  "codigo": "VALIDATION_ERROR",
+  "mensaje": "El campo fechaInicio es obligatorio",
+  "requestId": "req-001"
+}
+```
+
+### Códigos HTTP
+
+* `400 Bad Request`: datos inválidos.
+* `401 Unauthorized`: no existe sesión válida.
+* `403 Forbidden`: la sesión existe, pero no tiene permiso sobre el recurso.
+* `404 Not Found`: el recurso no existe o no está disponible para el usuario.
+* `409 Conflict`: conflicto de estado o reutilización incorrecta de la clave de idempotencia.
+* `429 Too Many Requests`: se excedió el límite de solicitudes.
+* `503 Service Unavailable`: la agencia, correo o proveedor externo no está disponible.
+
+Ante un error temporal, el cliente puede reintentar con espera progresiva. Ante errores permanentes, como datos inválidos o autorización denegada, el reintento no es necesario.
