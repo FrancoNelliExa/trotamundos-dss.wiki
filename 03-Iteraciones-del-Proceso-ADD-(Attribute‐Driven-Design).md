@@ -38,3 +38,22 @@ Diseñar la arquitectura del Asistente Virtual (Chatbot) como primer nivel de so
 
 ### Paso 4: Decisiones de Diseño Resultantes
 - Las decisiones formales de esta iteración se documentan en **ADR-002: Arquitectura del Asistente Virtual y Estrategia de Derivación**.
+
+---
+
+## Iteración 3: Tácticas de Rendimiento y Disponibilidad
+
+### Paso 1: Establecer el Objetivo de la Iteración
+Diseñar mecanismos de arquitectura para garantizar respuestas web menores a 800ms, First Contentful Paint (FCP) móvil menor a 1.4s y tolerancia a fallas que asegure un uptime del 99.99% (máximo 5 minutos de inactividad mensual).
+
+### Paso 2: Seleccionar los Drivers de Diseño Relevantes
+- **QA-01 (Rendimiento/Latencia):** Tiempo de respuesta <800ms en Web y <1.4s FCP en Móvil.
+- **QA-02 (Disponibilidad):** Máximo 5 minutos de inactividad no planificada por mes.
+- **QA-03 (Escalabilidad):** Soportar picos masivos por cancelaciones o tormentas.
+
+### Paso 3: Elección de Patrones y Tácticas Arquitectónicas
+1. **Capa de Caching (Redis):** Se implementa una caché en memoria para las lecturas frecuentes de itinerarios y consultas de estado, reduciendo la latencia de lectura a menos de 50ms y protegiendo la base de datos principal.
+2. **Balanceo de Carga y Redundancia:** Despliegue de múltiples instancias de los microservicios detrás de un balanceador de carga con políticas de auto-escalado para absorber picos de tráfico.
+
+### Paso 4: Decisiones de Diseño Resultantes
+- Las decisiones formales de esta iteración se documentan en **ADR-003: Estrategia de Caching y Redundancia para Alta Disponibilidad**.
