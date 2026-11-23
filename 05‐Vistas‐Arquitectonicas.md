@@ -163,7 +163,7 @@ trotamundos-backend/
 
 ---
 
-### 3.1. Flujo de Consulta de Itinerario con Caché (QA-01.A — Latencia $< 800\text{ ms}$)
+### 3.1. Flujo de Consulta de Itinerario con Caché (QA-01.A)
 
 ```mermaid
 sequenceDiagram
@@ -174,46 +174,50 @@ sequenceDiagram
     participant Itinerary as Servicio Itinerarios
     participant DB as PostgreSQL (Read Replica)
 
-    Viajero->>BFF: GET /api/v1/itinerarios/{usuarioId} (Bearer JWT)
-    Note over BFF: Valida JWT y formatea solicitud
+    Viajero->>BFF: GET /api/v1/itinerarios/{usuarioId} (Bearer JWT, Accept-Language)
+    Note over BFF: Valida JWT, resuelve i18n/GPS y formatea solicitud
     BFF->>Itinerary: ObtenerItinerario(usuarioId)
     Itinerary->>Cache: GET itinerario:{usuarioId}
     
-    alt Caso 1: Cache Hit (90% de las consultas)
-        Cache-->>Itinerary: Retorna JSON de viajes y reservas (<15ms)
+    alt Caso 1: Cache Hit (~88-90% de las consultas)
+        Cache-->>Itinerary: Retorna JSON de viajes y reservas (~10ms)
         Itinerary-->>BFF: Payload consolidado
-    else Caso 2: Cache Miss
+    else Caso 2: Cache Miss (~10-12%)
         Cache-->>Itinerary: Null / Clave no encontrada
-        Itinerary->>DB: SELECT * FROM viajes WHERE usuario_id = ...
-        DB-->>Itinerary: Registros relacionales
+        Itinerary->>DB: SELECT * FROM viajes WHERE usuario_id = ... AND estado = 'ACTIVO'
+        DB-->>Itinerary: Registros relacionales (~60ms)
         Itinerary->>Cache: SETEX itinerario:{usuarioId} 900 <JSON> (TTL 15m)
         Itinerary-->>BFF: Payload consolidado
     end
 
-    BFF-->>Viajero: 200 OK (Respuesta en <350ms, cumpliendo SLA <800ms)
+    BFF-->>Viajero: 200 OK (P95 250-480ms, cumpliendo SLA <800ms)
 ```
 
 ---
 
-### 3.2. Flujo Asíncrono de Ingesta de Correo (QA-01.C — Sincronización $< 5\text{ minutos}$)
+### 3.2. Flujo Asíncrono de Ingesta de Correo (QA-01.C)
 
 ```mermaid
 sequenceDiagram
     autonumber
-    participant Mail as Servidor Correo (Gmail/Outlook)
+    participant Mail as Servidor Correo (Gmail/Outlook/IMAP)
     participant Scanner as Email Scanner Worker
-    participant Broker as Message Broker (Queue)
+    participant Broker as Message Broker (Kafka)
     participant Itinerary as Servicio Itinerarios
     participant PrimaryDB as PostgreSQL Primaria
     participant Cache as Redis Clúster
 
-    loop Polling cada 60 segundos
-        Scanner->>Mail: Consultar mensajes no leídos (OAuth2 token)
-        Mail-->>Scanner: Lista de correos nuevos
+    alt Vía Push (Gmail watch / MS Graph ~70% cuentas)
+        Mail->>Scanner: Notificación Webhook Push (~5-15s)
+    else Vía Polling Adaptativo (cuentas activas sin push ~30%)
+        loop Polling cada 120 segundos (cuentas con viajes próximos)
+            Scanner->>Mail: Consultar mensajes nuevos desde cursor (OAuth2)
+            Mail-->>Scanner: Delta de correos nuevos
+        end
     end
     Note over Scanner: Filtra con Whitelist de remitentes seguros (RF-02)
-    Note over Scanner: Parsea código de confirmación, fechas y proveedor
-    Scanner->>Broker: Publish(ReservationDetectedEvent {id, usuarioId, datos})
+    Note over Scanner: Parsea código de confirmación, fechas UTC+IANA y proveedor
+    Scanner->>Broker: Publish(ReservationDetectedEvent {idempotencyKey, usuarioId, datos})
     
     Broker->>Itinerary: Consume(ReservationDetectedEvent)
     Note over Itinerary: Valida clave de idempotencia (Idempotency Key)
@@ -221,12 +225,12 @@ sequenceDiagram
     PrimaryDB-->>Itinerary: Confirmación commit
     Itinerary->>Cache: DEL itinerario:{usuarioId} (Invalidar caché obsoleta)
     Itinerary->>Broker: Publish(ItineraryUpdatedEvent {usuarioId})
-    Note over Itinerary: Total transcurrido < 2 minutos (cumple < 5 min)
+    Note over Itinerary: Total: ~122s peor caso polling / <20s push (cumple < 5 min)
 ```
 
 ---
 
-### 3.3. Flujo del Chatbot y Derivación Contextual con Circuit Breaker (RF-08 & QA-02.A)
+### 3.3. Flujo del Chatbot y Derivación Contextual con Circuit Breaker (RF-08 y QA-02.A)
 
 ```mermaid
 sequenceDiagram
@@ -259,92 +263,89 @@ sequenceDiagram
 
 ---
 
-## 4. Vista de Despliegue en la Nube (AWS Multi-AZ Allocation View)
+## 4. Vista de Despliegue en la Nube (AWS Multi-AZ y Multi-Región)
 
-La vista de despliegue mapea los componentes de software sobre la infraestructura física y virtual en la nube (AWS), distribuidos en dos **Zonas de Disponibilidad (Multi-AZ)** para satisfacer el requerimiento de disponibilidad del **99.988%** (máximo 5 minutos mensuales de indisponibilidad no planificada — **QA-02.A**).
+La vista de despliegue mapea los componentes sobre infraestructura AWS en dos regiones geográficas (**Primaria `us-east-1`** y **Secundaria `eu-west-1`**), cada una distribuida en **dos Zonas de Disponibilidad (Multi-AZ)** para satisfacer la disponibilidad global del **99.988%** (máx. `5 min/mes`, **QA-02.A**), la restricción multi-región (**CON-04**) y baja latencia internacional (**QA-07.A**). Las lecturas se sirven localmente en cada región mediante ElastiCache Global Datastore y réplicas *cross-region*, mientras las escrituras convergen en la región primaria (promovible en `<= 120 s` ante caída regional).
 
 ```mermaid
 flowchart TD
-    subgraph InternetZone[" Tráfico Público / Internet "]
-        WebUsers["💻 Navegadores Web"]
-        MobileUsers["📱 Dispositivos Móviles"]
+    subgraph InternetZone[" Tráfico Global / Internet "]
+        WebUsers["💻 Navegadores Web (Global)"]
+        MobileUsers["📱 Dispositivos Móviles (Global)"]
     end
 
     subgraph EdgeNetwork[" Capa Perimetral Global "]
-        Route53["🌍 Amazon Route 53 (DNS con Latency Routing)"]
-        CloudFront["⚡ Amazon CloudFront (CDN perimetral)"]
+        Route53["🌍 Amazon Route 53 (Latency Routing + Health Checks)"]
+        CloudFront["⚡ Amazon CloudFront (CDN Assets + Catálogos i18n)"]
         WAF["🛡️ AWS WAF (Web Application Firewall)"]
     end
 
-    subgraph VPC[" Virtual Private Cloud (VPC: 10.0.0.0/16) "]
-        ALB["⚖️ Application Load Balancer (Multi-AZ)"]
+    subgraph Region1[" Región Primaria AWS: us-east-1 (Multi-AZ) "]
+        ALB1["⚖️ Application Load Balancer (Multi-AZ)"]
 
-        subgraph AZ1[" Zona de Disponibilidad A (us-east-1a) "]
-            subgraph PublicSubnetA[" Subred Pública A "]
-                NAT_A["NAT Gateway A"]
-            end
-            subgraph PrivateSubnetA[" Subred Privada A (Cómputo) "]
-                BFF_A["Contenedores Web/Mobile BFF (ECS Fargate)"]
-                Core_A["Contenedores Itinerary / Chatbot (ECS Fargate)"]
-                Worker_A["Contenedor Email Scanner"]
-            end
-            subgraph DataSubnetA[" Subred de Datos A "]
-                Redis_Master[("⚡ Redis Primario (ElastiCache)")]
-                RDS_Primary[("🗄️ PostgreSQL Master (Amazon RDS)")]
-            end
+        subgraph AZ1A[" Zona de Disponibilidad us-east-1a "]
+            BFF_A["Web/Mobile BFF (ECS Fargate)"]
+            Core_A["Itinerary / Chatbot / Auth (ECS)"]
+            Worker_A["Email Scanner Worker"]
+            Redis_Master[("⚡ Redis Primario (ElastiCache)")]
+            RDS_Primary[("🗄️ PostgreSQL Master (RDS)")]
         end
 
-        subgraph AZ2[" Zona de Disponibilidad B (us-east-1b) "]
-            subgraph PublicSubnetB[" Subred Pública B "]
-                NAT_B["NAT Gateway B"]
-            end
-            subgraph PrivateSubnetB[" Subred Privada B (Cómputo) "]
-                BFF_B["Contenedores Web/Mobile BFF (ECS Fargate)"]
-                Core_B["Contenedores Itinerary / Chatbot (ECS Fargate)"]
-                Worker_B["Contenedor Email Scanner"]
-            end
-            subgraph DataSubnetB[" Subred de Datos B "]
-                Redis_Replica[("⚡ Redis Réplica (ElastiCache)")]
-                RDS_Standby[("🗄️ PostgreSQL Standby Replicada")]
-            end
+        subgraph AZ1B[" Zona de Disponibilidad us-east-1b "]
+            BFF_B["Web/Mobile BFF (ECS Fargate)"]
+            Core_B["Itinerary / Chatbot / Auth (ECS)"]
+            Worker_B["Email Scanner Worker"]
+            Redis_Replica[("⚡ Redis Réplica AZ-B")]
+            RDS_Standby[("🗄️ PostgreSQL Standby Síncrona")]
         end
 
-        subgraph ManagedData[" Servicios Gestionados Transversales "]
-            MSK[("📨 Amazon MSK (Managed Apache Kafka Cluster)")]
-            S3_DataLake[("🪣 Amazon S3 (Data Lake Analítico / Parquet)")]
-            Athena[("📊 Amazon Athena / ClickHouse (Consultas OLAP)")]
+        subgraph ManagedData[" Mensajería y Analítica OLAP "]
+            MSK[("📨 Amazon MSK (Kafka Multi-AZ)")]
+            S3_DataLake[("🪣 Amazon S3 (Data Lake Parquet sin PII)")]
+            Athena[("📊 Amazon Athena / ClickHouse (OLAP)")]
         end
     end
 
-    %% Flujos de Red
+    subgraph Region2[" Región Secundaria AWS: eu-west-1 (Multi-AZ - Lecturas Activas / Failover) "]
+        ALB2["⚖️ Application Load Balancer (Multi-AZ)"]
+        Compute_EU["Web/Mobile BFF + Core Services (ECS Multi-AZ)"]
+        Redis_EU[("⚡ Redis Global Datastore (Réplica EU)")]
+        RDS_EU_Replica[("🗄️ PostgreSQL Cross-Region Read Replica")]
+    end
+
     WebUsers --> Route53
     MobileUsers --> Route53
     Route53 --> CloudFront
     CloudFront --> WAF
-    WAF --> ALB
+    WAF -->|"Tráfico Américas / Escrituras"| ALB1
+    WAF -->|"Tráfico EMEA / Failover"| ALB2
 
-    ALB --> BFF_A
-    ALB --> BFF_B
+    ALB1 --> BFF_A
+    ALB1 --> BFF_B
     BFF_A --> Core_A
     BFF_B --> Core_B
 
     Core_A --> Redis_Master
     Core_B --> Redis_Master
-    Redis_Master -.->|Replicación síncrona| Redis_Replica
+    Redis_Master -.->|"Replicación síncrona AZ"| Redis_Replica
 
     Core_A --> RDS_Primary
     Core_B --> RDS_Primary
-    RDS_Primary -.->|Replicación síncrona Multi-AZ| RDS_Standby
+    RDS_Primary -.->|"Replicación síncrona Multi-AZ"| RDS_Standby
 
-    Worker_A --> NAT_A
-    Worker_B --> NAT_B
     Worker_A --> MSK
     Worker_B --> MSK
     Core_A --> MSK
     Core_B --> MSK
-
     MSK --> S3_DataLake
     Athena --> S3_DataLake
+
+    ALB2 --> Compute_EU
+    Compute_EU --> Redis_EU
+    Compute_EU -->|"Lecturas locales"| RDS_EU_Replica
+    Compute_EU -.->|"Escrituras hacia Primaria"| RDS_Primary
+    Redis_Master -.->|"Replicación Global Datastore"| Redis_EU
+    RDS_Primary -.->|"Replicación Cross-Region (RPO <= 5s)"| RDS_EU_Replica
 ```
 
 ---
@@ -384,6 +385,7 @@ erDiagram
         date fecha_fin
         string destino_principal
         string estado "ACTIVO, COMPLETADO, ARCHIVADO"
+        datetime archivado_en
     }
 
     RESERVA {
@@ -393,8 +395,12 @@ erDiagram
         string proveedor
         string codigo_confirmacion
         string estado "CONFIRMADA, CANCELADA, REPROGRAMADA"
-        datetime fecha_inicio
-        datetime fecha_fin
+        datetime fecha_inicio_utc
+        datetime fecha_fin_utc
+        string zona_horaria_origen "IANA TZ ej. America/Argentina/Buenos_Aires"
+        string zona_horaria_destino "IANA TZ ej. Asia/Tokyo"
+        decimal monto
+        string moneda_iso "ISO 4217 ej. USD, EUR"
         boolean agregada_manualmente
     }
 
@@ -464,17 +470,21 @@ erDiagram
     }
 ```
 
+* **Política de datos, particionamiento y privacidad ([ADR-005](04‐ADRs.md#adr-005-elección-de-base-de-datos-transaccional-postgresql-réplicas-y-ciclo-de-vida-de-datos), [ADR-011](04‐ADRs.md#adr-011-internacionalización-i18n-husos-horarios-y-localización-contextual), [ADR-012](04‐ADRs.md#adr-012-segregación-de-consultas-analíticas-y-monetización-mediante-cqrs-y-almacén-olap)):** Las tablas `VIAJE` y `RESERVA` se particionan por `fecha_fin` para archivar viajes completados hace $> 7\text{ días}$ (`RF-05`) manteniendo pequeños los índices activos; todas las fechas se guardan en **UTC + zona horaria IANA** y las tarifas en **ISO 4217**; y al emitir eventos hacia el Data Lake OLAP el consumidor elimina/hashea toda información personal (PII).
+
 ---
 
 ## 6. Matriz de Trazabilidad entre Vistas y Decisiones Arquitectónicas
 
-| Componente / Estructura | Vista Principal | ADR Vinculado | Drivers Satisfechos |
+| Componente / Estructura | Vista Principal | ADRs Vinculados | Drivers Satisfechos |
 | :--- | :--- | :---: | :--- |
-| **BFFs Web y Móvil** | C&C y Despliegue | ADR-005 | QA-01.A (Web <800ms), QA-01.B (FCP <1.4s), QA-07 (GPS Móvil) |
-| **Redis Clúster (Cache-Aside)** | C&C y Secuencia 3.1 | ADR-003 | QA-01.A (Latencia de lectura), QA-03.A (Escalabilidad de picos) |
-| **Email Scanner & Message Broker** | C&C y Secuencia 3.2 | ADR-001 | RF-01 (Escaneo), QA-01.C (Actualización <5m), QA-03.A |
-| **Chatbot & Circuit Breaker** | C&C y Secuencia 3.3 | ADR-002, ADR-007 | RF-08 (Chatbot), QA-02.A (Disponibilidad 99.988%), QA-04.A |
-| **Arquitectura Hexagonal (ACL)** | Vista de Módulos | ADR-008 | QA-06.A (Evolucionabilidad transportes), QA-04.A (Interoperabilidad) |
-| **Enlaces Firmados (HMAC)** | Modelo de Datos y C&C | ADR-004 | QA-05.A (Seguridad y privacidad en compartición) |
-| **Data Mart Analítico (CQRS)** | C&C y Despliegue | ADR-006 | RF-07 (Monetización), CRN-01 (Cero impacto en OLTP) |
-| **Despliegue Multi-AZ y ALB** | Vista de Despliegue | ADR-003 | QA-02.A (Tolerancia a fallos y failover transparente) |
+| **Microservicios y Message Broker (EDA)** | C&C y Secuencia 3.2 | [ADR-001](04‐ADRs.md#adr-001-adopción-del-estilo-arquitectónico-de-microservicios), [ADR-002](04‐ADRs.md#adr-002-comunicación-asíncrona-con-arquitectura-orientada-a-eventos-eda-y-message-broker) | QA-03.A (Escalabilidad), QA-01.C (Ingesta <5m) |
+| **Email Scanner & Polling Adaptativo** | C&C y Secuencia 3.2 | [ADR-003](04‐ADRs.md#adr-003-estrategia-de-polling-adaptativo-e-ingesta-de-correo-electrónico) | RF-01, RF-02, QA-01.C (<5m), QA-03.A |
+| **BFFs Web y Móvil + Localización (i18n/GPS)** | C&C y Modelo ER | [ADR-004](04‐ADRs.md#adr-004-patrón-backend-for-frontend-bff-diferenciado-para-web-y-móvil), [ADR-011](04‐ADRs.md#adr-011-internacionalización-i18n-husos-horarios-y-localización-contextual) | QA-01.A (<800ms), QA-01.B (FCP <1.4s), QA-07.A (i18n/GPS) |
+| **PostgreSQL, Réplicas y Ciclo de Vida de Datos** | Modelo ER y Despliegue | [ADR-005](04‐ADRs.md#adr-005-elección-de-base-de-datos-transaccional-postgresql-réplicas-y-ciclo-de-vida-de-datos) | RF-04, RF-05, QA-01.A, QA-03.A |
+| **Redis Clúster (Cache-Aside)** | C&C y Secuencia 3.1 | [ADR-006](04‐ADRs.md#adr-006-estrategia-de-caché-distribuida-redis-cache-aside) | QA-01.A (Latencia de lectura), QA-03.A (Picos +500%) |
+| **Despliegue AWS Multi-AZ y Multi-Región** | Vista de Despliegue | [ADR-007](04‐ADRs.md#adr-007-despliegue-multi-az-y-estrategia-multi-región-para-disponibilidad-global) | QA-02.A (99.988% / 5 min/mes), CON-04 (Multi-Región) |
+| **OAuth 2.0 / JWT y Enlaces Firmados (HMAC)** | Modelo ER y C&C | [ADR-008](04‐ADRs.md#adr-008-autenticación-y-delegación-de-correo-con-oauth-20-y-jwt), [ADR-009](04‐ADRs.md#adr-009-compartición-segura-de-itinerarios-mediante-enlaces-temporales-firmados-hmac) | QA-05.A, QA-05.B, CON-02, RF-06 |
+| **Arquitectura Hexagonal (ACL)** | Vista de Módulos | [ADR-010](04‐ADRs.md#adr-010-arquitectura-hexagonal-y-anti-corruption-layer-acl-para-adaptadores-de-transporte) | QA-06.A (Evolucionabilidad), QA-04.A (Interoperabilidad) |
+| **Data Mart Analítico (CQRS / OLAP)** | C&C y Despliegue | [ADR-012](04‐ADRs.md#adr-012-segregación-de-consultas-analíticas-y-monetización-mediante-cqrs-y-almacén-olap) | RF-07 (Monetización), CRN-01 (Cero impacto en OLTP) |
+| **Chatbot, Circuit Breaker y Outbox** | C&C y Secuencia 3.3 | [ADR-013](04‐ADRs.md#adr-013-servicio-autónomo-de-chatbot-y-derivación-contextual-con-tickets), [ADR-014](04‐ADRs.md#adr-014-resiliencia-ante-apis-externas-mediante-circuit-breaker-timeouts-y-cola-outbox) | RF-08 (Chatbot), QA-02.A (Resiliencia), QA-04.A |

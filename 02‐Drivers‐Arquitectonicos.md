@@ -84,19 +84,19 @@ Siguiendo el estándar del *Software Engineering Institute* (Bass, Clements, Kaz
 
 ### QA-02 — Disponibilidad (Availability)
 
-#### Escenario 2.A: Tolerancia ante Caídas de Nodos e Inactividad No Planificada
+#### Escenario 2.A: Tolerancia ante Caídas de Nodos, Zona o Región
 * **Formato Estructurado:**
   | Dimensión | Especificación |
   | :--- | :--- |
-  | **Fuente del estímulo** | Falla imprevista de infraestructura (caída de un contenedor, zona de disponibilidad o nodo de base de datos). |
-  | **Estímulo** | Pérdida súbita de conectividad con la instancia activa de un servicio core. |
-  | **Artefacto** | Application Load Balancer (ALB), Clúster de Contenedores y Réplica de Base de Datos. |
+  | **Fuente del estímulo** | Falla imprevista de infraestructura (caída de un contenedor, zona de disponibilidad o región de nube). |
+  | **Estímulo** | Pérdida súbita de conectividad con una instancia activa, una AZ o la región primaria. |
+  | **Artefacto** | DNS Global (Route 53), Application Load Balancer (ALB), Clúster de Contenedores y Clúster de Base de Datos Multi-AZ / Multi-Región. |
   | **Entorno** | Operación continua 24/7 en régimen global de producción. |
-  | **Respuesta** | Detección automática mediante sondeos de salud (*health checks*), aislamiento del nodo defectuoso (*fault isolation*) y conmutación automática (*failover*) hacia réplicas activas saludables. |
-  | **Medida de respuesta** | **Inactividad no planificada inferior a 5 minutos por mes** (equivalente a una disponibilidad global del **99.988%** o *"cuatro nueves"*), con un RTO $< 30\text{ segundos}$ en failover. |
+  | **Respuesta** | Detección automática mediante sondeos de salud (*health checks*), aislamiento del componente defectuoso (*fault isolation*) y conmutación automática (*failover*) hacia réplicas saludables en otra AZ o región secundaria. |
+  | **Medida de respuesta** | **Inactividad no planificada inferior a 5 minutos por mes** (disponibilidad global $\ge \mathbf{99.988\%}$), con RTO $\le 30\text{ s}$ en failover de cómputo/AZ, $\le 60\text{ s}$ en BD Multi-AZ y $\le 120\text{ s}$ en conmutación regional (RPO $\le 5\text{ s}$). |
 
 * **Formato Narrativo:**
-  > *"Ocurre la caída de un nodo o zona de disponibilidad en plena operación de producción; el balanceador y el orquestador aíslan el fallo y redirigen el tráfico a las réplicas en menos de 30 segundos, acumulando menos de 5 minutos mensuales de inactividad no programada."*
+  > *"Una falla imprevista de infraestructura genera la pérdida súbita de conectividad de un nodo, zona de disponibilidad o región sobre el balanceador global, cómputo y base de datos en operación 24/7. El sistema detecta el fallo, aísla el recurso y conmuta automáticamente hacia réplicas saludables, acumulando menos de 5 minutos mensuales de inactividad no planificada ($\ge 99.988\%$) con RTO $\le 30\text{ s}$ local y $\le 120\text{ s}$ regional."*
 
 ---
 
@@ -150,7 +150,21 @@ Siguiendo el estándar del *Software Engineering Institute* (Bass, Clements, Kaz
   | **Medida de respuesta** | $100\%$ de los accesos ilegítimos son bloqueados; **0 accesos indebidos a datos privados de terceros**; tokens de delegación de correo OAuth almacenados con cifrado en reposo (AES-256). |
 
 * **Formato Narrativo:**
-  > *"Un usuario intenta visualizar un itinerario ajeno utilizando un enlace temporal caducado; el sistema valida la firma criptográfica, comprueba la expiración, rechaza la solicitud retornando HTTP 403 Forbidden y audita el intento sin comprometer datos personales."*
+  > *"Un usuario no autorizado intenta visualizar un itinerario ajeno utilizando un enlace temporal caducado sobre el API Gateway y el Servicio de Autenticación en operación habitual vía TLS 1.3. El sistema valida la firma HMAC, comprueba la expiración, rechaza la solicitud retornando HTTP 403 Forbidden y audita el intento logrando 100% de bloqueo y 0 accesos indebidos."*
+
+#### Escenario 5.B: Delegación Segura de Correo sin Almacenamiento de Contraseñas
+* **Formato Estructurado:**
+  | Dimensión | Especificación |
+  | :--- | :--- |
+  | **Fuente del estímulo** | Viajero autenticado que vincula su casilla de correo personal (Gmail / Microsoft 365). |
+  | **Estímulo** | Solicitud de autorización para habilitar el escaneo automático de reservas en su bandeja de entrada. |
+  | **Artefacto** | Servicio de Autenticación (Auth Service), Email Scanner Worker y KMS / Almacén de Tokens. |
+  | **Entorno** | Operación normal en producción bajo HTTPS/TLS 1.3. |
+  | **Respuesta** | El sistema ejecuta un flujo de delegación OAuth 2.0 con *scopes* de solo lectura, cifra el *refresh token* en reposo con AES-256 (KMS) y nunca solicita ni persiste la contraseña del proveedor de correo. |
+  | **Medida de respuesta** | **0 contraseñas externas almacenadas**, 100% de tokens OAuth cifrados en reposo (AES-256) y revocación efectiva del acceso en **menos de 60 segundos** desde la solicitud del usuario. |
+
+* **Formato Narrativo:**
+  > *"Un viajero autenticado solicita vincular su casilla de correo sobre el Auth Service y el Email Scanner Worker en operación normal bajo TLS 1.3. El sistema delega la autorización vía OAuth 2.0 de solo lectura y cifra los tokens con AES-256, logrando 0 contraseñas almacenadas y revocación efectiva en menos de 60 segundos."*
 
 ---
 
@@ -174,19 +188,19 @@ Siguiendo el estándar del *Software Engineering Institute* (Bass, Clements, Kaz
 
 ### QA-07 — Usabilidad e Internacionalización (Usability & i18n)
 
-#### Escenario 7.A: Experiencia Móvil Enriquecida con Contexto Geográfico
+#### Escenario 7.A: Experiencia Internacional, Localización y Contexto Geográfico (Multi-Región / i18n)
 * **Formato Estructurado:**
   | Dimensión | Especificación |
   | :--- | :--- |
-  | **Fuente del estímulo** | Viajero situado en una ciudad o país de destino con idioma y huso horario diferentes al de su origen. |
-  | **Estímulo** | Apertura de la aplicación móvil con permiso de geolocalización (GPS) activo. |
-  | **Artefacto** | Mobile BFF y Servicio de Localización/Itinerario. |
-  | **Entorno** | Viajero en tránsito en el extranjero con roaming de datos. |
-  | **Respuesta** | La aplicación detecta la posición por GPS, adapta la presentación de horarios al huso horario local, muestra las reservas inmediatas y formatea las tarifas en la moneda de preferencia del viajero. |
-  | **Medida de respuesta** | El panel contextual de "próximo paso del viaje" se presenta completamente adaptado en **menos de 1 segundo**, sin requerir configuración manual por parte del usuario. |
+  | **Fuente del estímulo** | Viajero internacional situado en un país de destino con idioma, huso horario y moneda distintos a los de su origen. |
+  | **Estímulo** | Apertura de la aplicación web o móvil (con permiso GPS activo) en tránsito internacional. |
+  | **Artefacto** | CloudFront CDN, Mobile/Web BFF y Servicio de Itinerarios (módulo i18n/localización). |
+  | **Entorno** | Viajero en tránsito en el extranjero con conectividad 4G/roaming operando sobre despliegue multi-región. |
+  | **Respuesta** | El sistema enruta al nodo regional más cercano, resuelve el idioma (`Accept-Language`/perfil), convierte los horarios almacenados en UTC a la zona horaria IANA de origen/destino, formatea importes en moneda ISO 4217 preferida y prioriza por GPS la reserva inmediata. |
+  | **Medida de respuesta** | Panel contextual e interfaz localizada presentados en **menos de 1 segundo** ($P_{95}$), con **0 errores de conversión horaria** (incluyendo horario de verano DST) y soporte para agregar un nuevo idioma sin redesplegar servicios core. |
 
 * **Formato Narrativo:**
-  > *"Un viajero aterriza en Tokio y abre su aplicación; la plataforma reconoce su localización GPS y presenta el check-in de su hotel en hora local japonesa y con direcciones precisas en menos de 1 segundo."*
+  > *"Un viajero internacional abre la aplicación móvil con GPS en el extranjero sobre el CDN, Mobile BFF y Servicio de Itinerarios en operación multi-región con roaming 4G. El sistema enruta a la región más cercana y adapta idioma, zona horaria IANA, moneda ISO 4217 y próximo evento de viaje, logrando la presentación localizada en menos de 1 segundo ($P_{95}$) con 0 errores de conversión horaria."*
 
 ---
 

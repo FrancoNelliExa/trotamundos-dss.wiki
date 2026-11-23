@@ -33,11 +33,11 @@ La documentación está organizada conforme a las mejores prácticas de la ingen
 2. **[02. Drivers Arquitectónicos y Árbol de Utilidad](02‐Drivers‐Arquitectonicos.md)**  
    *Requerimientos funcionales (RF), restricciones (CON), preocupaciones (CRN), escenarios canónicos de atributos de calidad del SEI (6 partes) y Árbol de Utilidad con priorización bidimensional.*
 3. **[03. Iteraciones del Proceso ADD 3.0](03‐Iteraciones‐ADD.md)**  
-   *Las 4 iteraciones estructuradas en los 7 pasos formales de ADD 3.0, detallando patrones, tácticas arquitectónicas de Bass y análisis de tradeoffs.*
+   *Las 4 iteraciones estructuradas en los 7 pasos canónicos de ADD 3.0, con tablas de alternativas, cuentas cuantitativas, Design Kanban y enlaces a vistas y ADRs.*
 4. **[04. Architecture Decision Records (ADRs en formato MADR)](04‐ADRs.md)**  
-   *Decisiones arquitectónicas significativas documentadas bajo la plantilla MADR (estilo de microservicios, BFF, CQRS analítico, Circuit Breakers, resiliencia y seguridad).*
+   *Decisiones arquitectónicas atómicas en plantilla MADR completa (microservicios, EDA, polling, BFF, base de datos, caché Redis, despliegue multi-región, seguridad, internacionalización, CQRS, chatbot y resiliencia).*
 5. **[05. Vistas Arquitectónicas (Views & Beyond)](05‐Vistas‐Arquitectonicas.md)**  
-   *Vista de Componentes y Conectores (C&C), Vista de Módulos (Arquitectura Hexagonal), Diagramas de Secuencia dinámicos, Vista de Despliegue en la Nube (AWS Multi-AZ), Modelo de Datos ER y claves de notación.*
+   *Vista de Componentes y Conectores (C&C), Vista de Módulos (Arquitectura Hexagonal), Diagramas de Secuencia dinámicos, Vista de Despliegue en la Nube (AWS Multi-AZ y Multi-Región), Modelo de Datos ER y claves de notación.*
 6. **[06. Especificaciones de API (Spec-driven Development)](06‐Especificaciones‐API.md)**  
    *Contratos de interfaz REST/JSON, idempotencia, esquemas de error, manejo de tokens y especificación OpenAPI 3.0.*
 
