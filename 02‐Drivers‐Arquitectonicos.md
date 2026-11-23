@@ -61,10 +61,10 @@ Siguiendo el estándar del *Software Engineering Institute* (Bass, Clements, Kaz
   | **Artefacto** | Mobile BFF, CDN distribuido y capa de presentación móvil. |
   | **Entorno** | Inicio en frío (*cold start*) de la aplicación móvil. |
   | **Respuesta** | El Mobile BFF entrega un payload optimizado y reducido, y la aplicación renderiza los elementos visuales primarios. |
-  | **Medida de respuesta** | **First Contentful Paint (FCP) menor a 1.4 segundos**. |
+  | **Medida de respuesta** | **First Contentful Paint (FCP) menor a 1.4 segundos** en el percentil 95 ($P_{95}$). |
 
 * **Formato Narrativo:**
-  > *"Un viajero abre la aplicación móvil Trotamundos en un dispositivo 4G; el sistema entrega un payload optimizado desde el Mobile BFF, logrando el First Contentful Paint en menos de 1.4 segundos."*
+  > *"Un viajero abre la aplicación móvil Trotamundos en un dispositivo 4G; el sistema entrega un payload optimizado desde el Mobile BFF, logrando el First Contentful Paint en menos de 1.4 segundos en el 95% de los casos."*
 
 #### Escenario 1.C: Latencia de Propagación de Actualizaciones Externas
 * **Formato Estructurado:**
@@ -75,10 +75,10 @@ Siguiendo el estándar del *Software Engineering Institute* (Bass, Clements, Kaz
   | **Artefacto** | Email Scanner Worker, Broker de Eventos y Servicio de Itinerarios. |
   | **Entorno** | Operación continua de escaneo y sondeo asíncrono. |
   | **Respuesta** | El sistema detecta el cambio, parsea la información, actualiza el itinerario en la base de datos y publica la notificación. |
-  | **Medida de respuesta** | La actualización queda reflejada y visible en el panel del usuario en **menos de 5 minutos** desde su emisión por la fuente externa. |
+  | **Medida de respuesta** | La actualización queda reflejada y visible en el panel del usuario en **menos de 5 minutos** ($P_{95}$, con $99\%$ de los eventos procesados sin pérdida) desde su emisión por la fuente externa. |
 
 * **Formato Narrativo:**
-  > *"Una aerolínea emite un cambio de vuelo o arriba un correo de confirmación; el servicio de escaneo y la cola de eventos procesan el cambio y lo dejan disponible en el itinerario del usuario en menos de 5 minutos."*
+  > *"Una aerolínea emite un cambio de vuelo o arriba un correo de confirmación; el servicio de escaneo y la cola de eventos procesan el cambio y lo dejan disponible en el itinerario del usuario en menos de 5 minutos ($P_{95}$)."*
 
 ---
 
@@ -106,51 +106,65 @@ Siguiendo el estándar del *Software Engineering Institute* (Bass, Clements, Kaz
 * **Formato Estructurado:**
   | Dimensión | Especificación |
   | :--- | :--- |
-  | **Fuente del estímulo** | Picos de tráfico semanales (domingo-lunes / jueves-viernes) o disrupciones climáticas masivas (tormentas de nieve o huelgas aéreas). |
+  | **Fuente del estímulo** | Viajeros concurrentes (clientes web y móviles) y notificaciones masivas provenientes de proveedores de transporte. |
   | **Estímulo** | Incremento abrupto del tráfico transaccional y consultas de estado de 500% sobre la carga base en un lapso de 10 minutos. |
   | **Artefacto** | Clúster de Microservicios, Cola de Mensajería y Capa de Caché. |
-  | **Entorno** | Régimen de alta concurrencia con 2 millones de usuarios activos semanales. |
+  | **Entorno** | Régimen de alta concurrencia (2 millones de WAU sobre 15 millones de cuentas) durante picos semanales (domingo-lunes / jueves-viernes) o disrupciones climáticas masivas (tormentas, huelgas aéreas). |
   | **Respuesta** | Autoescalado horizontal elástico de instancias de servicios sin estado, amortiguación de eventos pesados en colas de mensajería y absorción de lecturas en Redis. |
-  | **Medida de respuesta** | Cero pérdida de eventos de reserva, tasa de errores $5xx < 0.05\%$, y latencia web mantenida bajo 1.2 segundos durante todo el pico. |
+  | **Medida de respuesta** | Cero pérdida de eventos de reserva, tasa de errores $5xx < 0.05\%$, provisión de nuevas instancias en $\le 60\text{ s}$ y latencia web mantenida bajo $1.2\text{ segundos}$ en $P_{95}$ durante todo el pico extremo (+500%). |
 
 * **Formato Narrativo:**
-  > *"Una tormenta masiva provoca un pico del 500% en las solicitudes de usuarios que verifican vuelos cancelados; el sistema dispara el autoescalado horizontal y encola tareas asíncronas, procesando el 100% de las reservas sin caídas de servicio."*
+  > *"Viajeros concurrentes y alertas de aerolíneas generan un incremento abrupto del 500% en 10 minutos sobre el clúster de microservicios, la cola de mensajería y la caché durante una tormenta masiva (sobre una base de 2M WAU); el sistema escala horizontalmente en $\le 60\text{ s}$ y encola tareas asíncronas, logrando 0% de pérdida de eventos, errores $5xx < 0.05\%$ y latencia web $P_{95} < 1.2\text{ s}$."*
 
 ---
 
-### QA-04 — Interoperabilidad (Interoperability)
+### QA-04 — Interoperabilidad e Integrabilidad (Interoperability & Integrability)
 
-#### Escenario 4.A: Integración con Nuevos Proveedores de Viaje y Transporte
+#### Escenario 4.A: Integrabilidad de Nuevos Proveedores de Viaje y Transporte (Build-Time)
 * **Formato Estructurado:**
   | Dimensión | Especificación |
   | :--- | :--- |
   | **Fuente del estímulo** | Desarrollador / Equipo de Integraciones. |
   | **Estímulo** | Requerimiento de conectar un nuevo intercambio de aerolíneas, cadena hotelera o red ferroviaria con APIs propietarias. |
   | **Artefacto** | Capa de Adaptadores Externos (*Anti-Corruption Layer - ACL*) del Servicio de Itinerarios. |
-  | **Entorno** | Entorno de desarrollo y pruebas de integración. |
+  | **Entorno** | Tiempo de integración, desarrollo y pruebas de integración. |
   | **Respuesta** | Se implementa un nuevo adaptador que traduce los contratos del proveedor a los modelos canónicos internos de Trotamundos sin modificar el dominio central de reservas. |
-  | **Medida de respuesta** | Tiempo total de desarrollo, prueba y puesta en producción del nuevo adaptador **menor a 3 días-persona**, sin impactos ni regresiones en los servicios core existentes. |
+  | **Medida de respuesta** | Tiempo total de desarrollo, prueba y puesta en producción del nuevo adaptador **menor a 3 días-persona**, con **0 modificaciones** en el núcleo de dominio ni regresiones en servicios existentes. |
 
 * **Formato Narrativo:**
-  > *"El equipo de ingeniería integra un nuevo proveedor de trenes de alta velocidad; gracias a la capa de adaptadores (ACL), la integración se concluye y prueba en menos de 3 días-persona sin alterar el código de itinerarios ni de base de datos."*
+  > *"El equipo de ingeniería integra un nuevo proveedor de trenes de alta velocidad en tiempo de desarrollo sobre la capa ACL del Servicio de Itinerarios; la integración se completa y prueba en menos de 3 días-persona con 0 modificaciones al dominio central."*
+
+#### Escenario 4.B: Interoperabilidad en Tiempo de Ejecución con Proveedores, Correo y Redes Sociales (Runtime)
+* **Formato Estructurado:**
+  | Dimensión | Especificación |
+  | :--- | :--- |
+  | **Fuente del estímulo** | Sistemas externos de terceros (intercambios de aerolíneas/hoteles/autos, servidores de correo Gmail/Microsoft 365/IMAP y plataformas de redes sociales). |
+  | **Estímulo** | Envío o recepción de mensajes de reserva, confirmaciones de correo o solicitudes de vista previa compartida en formatos estándar (JSON/REST, RFC 5322/MIME, OpenGraph) o coexistencia con una nueva versión de API de socio. |
+  | **Artefacto** | Adaptadores ACL de Proveedores, Email Scanner Worker y Shared Link Handler. |
+  | **Entorno** | Operación normal en producción multi-proveedor a través de Internet pública (TLS 1.3). |
+  | **Respuesta** | El sistema valida esquemas, traduce los mensajes externos al modelo canónico interno (UTC + IANA + ISO 4217), tolera campos desconocidos y mantiene compatibilidad retroactiva de contratos. |
+  | **Medida de respuesta** | **$100\%$ de los mensajes conformes a contrato parseados y convertidos sin pérdida ni truncamiento** de campos obligatorios, y compatibilidad simultánea de versiones $N$ y $N-1$ de APIs durante al menos **6 meses**. |
+
+* **Formato Narrativo:**
+  > *"Sistemas externos de aerolíneas, proveedores de correo y redes sociales intercambian mensajes estándar con los adaptadores ACL, el Email Scanner Worker y el Shared Link Handler en producción; el sistema normaliza los datos al modelo canónico logrando 100% de conversión válida sin truncamiento y compatibilidad entre versiones $N$ y $N-1$ por 6 meses."*
 
 ---
 
 ### QA-05 — Seguridad y Privacidad (Security & Privacy)
 
-#### Escenario 5.A: Acceso Seguro a Correo y Control de Itinerarios Compartidos
+#### Escenario 5.A: Control de Acceso y Compartición Segura de Itinerarios
 * **Formato Estructurado:**
   | Dimensión | Especificación |
   | :--- | :--- |
   | **Fuente del estímulo** | Usuario no autorizado o atacante externo. |
-  | **Estímulo** | Intento de acceder al itinerario privado de un viajero o intentar reutilizar un enlace compartido expirado o manipulado. |
+  | **Estímulo** | Intento de acceder al itinerario privado de un viajero o intentar reutilizar un enlace compartido expirado, revocado o manipulado. |
   | **Artefacto** | API Gateway, Servicio de Autenticación/Autorización y Enlaces Firmados (HMAC). |
   | **Entorno** | Operación habitual expuesta a Internet vía HTTPS/TLS 1.3. |
-  | **Respuesta** | Verificación estricta de claims en token JWT; rechazo de enlaces expirados o con firma inválida; acceso denegado con código HTTP 403/401; registro del incidente en logs de auditoría sin exponer datos de identificación personal (PII). |
-  | **Medida de respuesta** | $100\%$ de los accesos ilegítimos son bloqueados; **0 accesos indebidos a datos privados de terceros**; tokens de delegación de correo OAuth almacenados con cifrado en reposo (AES-256). |
+  | **Respuesta** | Verificación estricta de claims en token JWT; rechazo de enlaces expirados, revocados o con firma HMAC inválida; acceso denegado con código HTTP 403/401; registro del incidente en logs de auditoría inmutables sin exponer datos personales (PII). |
+  | **Medida de respuesta** | **$100\%$ de los accesos ilegítimos bloqueados**; **0 accesos indebidos a datos privados de terceros**; registro de auditoría generado en $\le 50\text{ ms}$. |
 
 * **Formato Narrativo:**
-  > *"Un usuario no autorizado intenta visualizar un itinerario ajeno utilizando un enlace temporal caducado sobre el API Gateway y el Servicio de Autenticación en operación habitual vía TLS 1.3. El sistema valida la firma HMAC, comprueba la expiración, rechaza la solicitud retornando HTTP 403 Forbidden y audita el intento logrando 100% de bloqueo y 0 accesos indebidos."*
+  > *"Un usuario no autorizado intenta visualizar un itinerario ajeno utilizando un enlace temporal caducado sobre el API Gateway y el Servicio de Autenticación en operación habitual vía TLS 1.3. El sistema valida la firma HMAC, comprueba la expiración, rechaza la solicitud retornando HTTP 403 Forbidden y audita el intento en $\le 50\text{ ms}$, logrando 100% de bloqueo y 0 accesos indebidos."*
 
 #### Escenario 5.B: Delegación Segura de Correo sin Almacenamiento de Contraseñas
 * **Formato Estructurado:**
@@ -242,14 +256,16 @@ graph TD
     AuthAccess --> ESC_06["QA-05.A: Enlaces compartidos firmados (H, H)"]
     PrivacyData --> ESC_07["QA-05.B: Cero passwords guardadas OAuth2 (H, M)"]
 
-    QA_Inter --> Adapters["Adaptadores de Proveedores"]
-    Adapters --> ESC_08["QA-04.A: Nuevo proveedor en < 3 días (M, M)"]
+    QA_Inter --> Adapters["Integrabilidad de Proveedores"]
+    QA_Inter --> RuntimeInter["Interoperabilidad Estándar (Runtime)"]
+    Adapters --> ESC_08["QA-04.A: Nuevo proveedor en < 3 días-persona (M, M)"]
+    RuntimeInter --> ESC_08B["QA-04.B: 100% conversión estándar + compat. N/N-1 (H, M)"]
 
     QA_Evol --> Modularity["Extensibilidad de Transportes"]
-    Modularity --> ESC_09["QA-06.A: Nuevo transporte en < 4 días (M, M)"]
+    Modularity --> ESC_09["QA-06.A: Nuevo transporte en < 4 días-persona (M, M)"]
 
-    QA_Usab --> GeoContext["Contextualización Móvil GPS"]
-    GeoContext --> ESC_10["QA-07.A: Interfaz adaptada por GPS < 1s (M, L)"]
+    QA_Usab --> GeoContext["Internacionalización (i18n/TZ/Moneda) y GPS"]
+    GeoContext --> ESC_10["QA-07.A: Panel localizado i18n/IANA/GPS < 1s (M, M)"]
 
     classDef critical fill:#ffdddd,stroke:#cc0000,stroke-width:2px;
     class ESC_01,ESC_04,ESC_05,ESC_06 critical;
@@ -261,16 +277,17 @@ graph TD
 
 | Atributo de Calidad | Sub-atributo / Refinamiento | ID Escenario | Escenario Resumido | Prioridad (Negocio, Riesgo) | ¿Es Driver Crítico? |
 | :--- | :--- | :--- | :--- | :---: | :---: |
-| **Rendimiento** | Latencia de lectura Web | **QA-01.A** | Consulta de itinerario web respondida en $< 800\text{ ms}$. | **(H, H)** | ⭐ **SÍ** |
-| **Rendimiento** | Latencia de arranque Móvil | **QA-01.B** | First Contentful Paint en app móvil $< 1.4\text{ s}$. | **(H, M)** | No |
-| **Rendimiento** | Latencia de ingestión asíncrona | **QA-01.C** | Actualización externa reflejada en $< 5\text{ minutos}$. | **(H, M)** | No |
-| **Disponibilidad** | Resiliencia y Failover | **QA-02.A** | Máximo $5\text{ min/mes}$ de inactividad no programada ($99.988\%$). | **(H, H)** | ⭐ **SÍ** |
-| **Escalabilidad** | Elasticidad bajo demanda | **QA-03.A** | Absorber picos masivos del $500\%$ por contingencias climáticas. | **(H, H)** | ⭐ **SÍ** |
-| **Seguridad** | Autorización granular y enlaces | **QA-05.A** | Itinerarios compartidos accesibles solo con enlaces firmados válidos. | **(H, H)** | ⭐ **SÍ** |
-| **Seguridad** | Privacidad de credenciales | **QA-05.B** | Acceso a correo vía OAuth2 sin persistir passwords externas. | **(H, M)** | No |
-| **Interoperabilidad** | Acoplamiento a terceros | **QA-04.A** | Incorporar API de proveedor turístico en $< 3\text{ días-persona}$. | **(M, M)** | No |
-| **Evolucionabilidad** | Extensibilidad del modelo | **QA-06.A** | Incorporar nuevo medio de transporte (trenes/buses) en $< 4\text{ días-persona}$. | **(M, M)** | No |
-| **Usabilidad** | Geolocalización contextual | **QA-07.A** | Despliegue de itinerario adaptado por GPS en $< 1\text{ s}$. | **(M, L)** | No |
+| **Rendimiento** | Latencia de lectura Web | **QA-01.A** | Consulta de itinerario web respondida en $< 800\text{ ms}$ ($P_{95}$). | **(H, H)** | ⭐ **SÍ** |
+| **Rendimiento** | Latencia de arranque Móvil | **QA-01.B** | First Contentful Paint en app móvil $< 1.4\text{ s}$ ($P_{95}$). | **(H, M)** | No |
+| **Rendimiento** | Latencia de ingestión asíncrona | **QA-01.C** | Actualización externa reflejada en $< 5\text{ minutos}$ ($P_{95}$). | **(H, M)** | No |
+| **Disponibilidad** | Resiliencia y Failover Multi-AZ / Multi-Región | **QA-02.A** | Máximo $5\text{ min/mes}$ de inactividad no programada ($\ge 99.988\%$). | **(H, H)** | ⭐ **SÍ** |
+| **Escalabilidad** | Elasticidad bajo demanda | **QA-03.A** | Absorber picos masivos del $500\%$ por contingencias climáticas ($P_{95} < 1.2\text{ s}$). | **(H, H)** | ⭐ **SÍ** |
+| **Seguridad** | Autorización granular y enlaces | **QA-05.A** | Itinerarios compartidos accesibles solo con enlaces firmados válidos ($100\%$ bloqueo). | **(H, H)** | ⭐ **SÍ** |
+| **Seguridad** | Privacidad de credenciales | **QA-05.B** | Acceso a correo vía OAuth2 sin persistir passwords externas (revocación $< 60\text{ s}$). | **(H, M)** | No |
+| **Interoperabilidad** | Integrabilidad de proveedores (build-time) | **QA-04.A** | Incorporar API de proveedor turístico en $< 3\text{ días-persona}$ sin tocar dominio. | **(M, M)** | No |
+| **Interoperabilidad** | Intercambio estándar con terceros (runtime) | **QA-04.B** | $100\%$ de mensajes de proveedores, correo y redes convertidos sin pérdida; compatibilidad $N/N-1$. | **(H, M)** | No |
+| **Evolucionabilidad** | Extensibilidad del modelo | **QA-06.A** | Incorporar nuevo medio de transporte (trenes/buses/ferries) en $< 4\text{ días-persona}$. | **(M, M)** | No |
+| **Usabilidad / i18n** | Internacionalización (UTC/IANA/ISO 4217) y GPS | **QA-07.A** | Despliegue localizado multi-región (idioma, huso horario, moneda, GPS) en $< 1\text{ s}$ ($P_{95}$) y 0 errores DST. | **(M, M)** | No |
 
 ---
 
@@ -278,14 +295,21 @@ graph TD
 
 Con base en la priorización formal del Árbol de Utilidad y los requerimientos funcionales nucleares, se establecen los siguientes drivers rectores inmutables:
 
-1. **Drivers Críticos Primarios (Prioridad H, H):**
-   * **QA-01.A:** Latencia de lectura en interfaz web $< 800\text{ ms}$.
-   * **QA-02.A:** Disponibilidad $99.988\%$ (máx. 5 min de inactividad mensual).
-   * **QA-03.A:** Escalabilidad y absorción elástica de picos (2M WAU, 15M cuentas, $500\%$ ante disrupciones).
-   * **QA-05.A:** Seguridad en el acceso compartido y aislamiento de datos de usuarios.
-   * **RF-08:** Módulo avanzado de soporte interactivo (Chatbot con derivación a agencia).
+1. **Drivers Críticos de Calidad — Prioridad `(H, H)`:**
+   * **QA-01.A:** Latencia de lectura en interfaz web $< 800\text{ ms}$ ($P_{95}$).
+   * **QA-02.A:** Disponibilidad $\ge 99.988\%$ (máx. 5 min de inactividad mensual, Multi-AZ y Multi-Región).
+   * **QA-03.A:** Escalabilidad y absorción elástica de picos (2M WAU, 15M cuentas, $+500\%$ ante disrupciones).
+   * **QA-05.A:** Seguridad en el acceso compartido y aislamiento estricto de datos de usuarios.
 
-2. **Drivers Secundarios (Prioridad H, M y M, M):**
-   * **QA-01.B & QA-01.C:** FCP móvil $< 1.4\text{ s}$ e ingestión de correo $< 5\text{ min}$.
-   * **QA-04.A & QA-06.A:** Integración fluida con APIs de proveedores y extensibilidad a nuevos transportes mediante adaptadores desacoplados.
-   * **RF-01, RF-02, RF-03, RF-04, RF-05, RF-06 y RF-07:** Funcionalidades de escaneo, whitelisting, gestión manual, ciclo de vida, compartición y consultas analíticas de monetización.
+2. **Funcionalidad Primaria del Núcleo (1ra Entrega):**
+   * **RF-01, RF-02 y RF-03:** Ingesta de correo con whitelists e integración con APIs de terceros.
+   * **RF-04 y RF-05:** Gestión manual de reservas, agrupación por viaje y archivado automático.
+   * **RF-06 y RF-07:** Compartición segura de itinerarios y analítica desacoplada para monetización.
+
+3. **Drivers Secundarios de Calidad — Prioridad `(H, M)` y `(M, M)`:**
+   * **QA-01.B & QA-01.C:** FCP móvil $< 1.4\text{ s}$ ($P_{95}$) e ingestión externa $< 5\text{ min}$ ($P_{95}$).
+   * **QA-04.A, QA-04.B & QA-06.A:** Integrabilidad de proveedores, interoperabilidad estándar en producción y extensibilidad a nuevos transportes.
+   * **QA-05.B & QA-07.A:** Delegación OAuth 2.0 sin passwords e internacionalización (i18n, UTC/IANA, ISO 4217, GPS).
+
+4. **Módulo Avanzado (Diseño en Iteración 4 — Implementación en 2da Entrega):**
+   * **RF-08 (Opción B — Chatbot):** Soporte interactivo Nivel 1 con derivación contextual a la agencia preferida. Se aborda arquitectónicamente una vez resuelto todo el núcleo del sistema.

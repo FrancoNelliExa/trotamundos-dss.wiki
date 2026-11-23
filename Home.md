@@ -18,9 +18,9 @@ Diseñar, documentar y evaluar la arquitectura de software de "Trotamundos" apli
 
 ---
 
-## 🤖 Módulo Avanzado Seleccionado
+## 🤖 Módulo Avanzado Seleccionado (Implementación en 2da Entrega)
 
-* **Opción B — Asistente Virtual (Chatbot):** Se incorpora un agente conversacional inteligente integrado a la plataforma que brinda atención de Nivel 1 para resolver consultas de estado de vuelos/reservas, gestionar reprogramaciones menores y transferir de forma contextual y segura los casos complejos a la **Agencia de Viajes Preferida** del viajero.
+* **Opción B — Asistente Virtual (Chatbot):** Se incorpora en la **Iteración 4** el diseño de un agente conversacional inteligente integrado a la plataforma que brinda atención de Nivel 1 para resolver consultas de estado de vuelos/reservas, gestionar reprogramaciones menores y transferir de forma contextual y segura los casos complejos a la **Agencia de Viajes Preferida** del viajero. Su arquitectura queda especificada y en estado *Propuesto* ([ADR-013](04‐ADRs#adr-013-servicio-autónomo-de-chatbot-y-derivación-contextual-con-tickets)) para su desarrollo y validación en el prototipo de la **2da entrega**.
 
 ---
 
@@ -28,18 +28,18 @@ Diseñar, documentar y evaluar la arquitectura de software de "Trotamundos" apli
 
 La documentación está organizada conforme a las mejores prácticas de la ingeniería de software y la bibliografía de referencia de la cátedra (*Bass, Clements & Kazman; Keeling; Newman*):
 
-1. **[01. Análisis Inicial y Contexto del Sistema](01‐Analisis‐Inicial‐y‐Contexto.md)**  
+1. **[01. Análisis Inicial y Contexto del Sistema](01‐Analisis‐Inicial‐y‐Contexto)**  
    *Alcance, límites del sistema, actores externos, diagrama de contexto y objetivos de negocio.*
-2. **[02. Drivers Arquitectónicos y Árbol de Utilidad](02‐Drivers‐Arquitectonicos.md)**  
+2. **[02. Drivers Arquitectónicos y Árbol de Utilidad](02‐Drivers‐Arquitectonicos)**  
    *Requerimientos funcionales (RF), restricciones (CON), preocupaciones (CRN), escenarios canónicos de atributos de calidad del SEI (6 partes) y Árbol de Utilidad con priorización bidimensional.*
-3. **[03. Iteraciones del Proceso ADD 3.0](03‐Iteraciones‐ADD.md)**  
-   *Las 4 iteraciones estructuradas en los 7 pasos canónicos de ADD 3.0, con tablas de alternativas, cuentas cuantitativas, Design Kanban y enlaces a vistas y ADRs.*
-4. **[04. Architecture Decision Records (ADRs en formato MADR)](04‐ADRs.md)**  
+3. **[03. Iteraciones del Proceso ADD 3.0](03‐Iteraciones‐ADD)**  
+   *Las 4 iteraciones estructuradas en los 7 pasos canónicos de ADD 3.0, con tablas de alternativas, cuentas cuantitativas, Design Kanban acumulado y enlaces a vistas y ADRs.*
+4. **[04. Architecture Decision Records (ADRs en formato MADR)](04‐ADRs)**  
    *Decisiones arquitectónicas atómicas en plantilla MADR completa (microservicios, EDA, polling, BFF, base de datos, caché Redis, despliegue multi-región, seguridad, internacionalización, CQRS, chatbot y resiliencia).*
-5. **[05. Vistas Arquitectónicas (Views & Beyond)](05‐Vistas‐Arquitectonicas.md)**  
+5. **[05. Vistas Arquitectónicas (Views & Beyond)](05‐Vistas‐Arquitectonicas)**  
    *Vista de Componentes y Conectores (C&C), Vista de Módulos (Arquitectura Hexagonal), Diagramas de Secuencia dinámicos, Vista de Despliegue en la Nube (AWS Multi-AZ y Multi-Región), Modelo de Datos ER y claves de notación.*
-6. **[06. Especificaciones de API (Spec-driven Development)](06‐Especificaciones‐API.md)**  
-   *Contratos de interfaz REST/JSON, idempotencia, esquemas de error, manejo de tokens y especificación OpenAPI 3.0.*
+6. **[06. Especificaciones de API (Spec-driven Development)](06‐Especificaciones‐API)**  
+   *Contratos de interfaz REST/JSON, internacionalización (BCP-47 / UTC / IANA / ISO 4217), idempotencia, esquemas de error, manejo de tokens y especificación OpenAPI 3.0.*
 
 ---
 

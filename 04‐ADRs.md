@@ -2,6 +2,8 @@
 
 Este documento registra las decisiones arquitectónicas atómicas adoptadas para el sistema **Trotamundos**, documentadas bajo la plantilla completa **MADR (Markdown Architectural Decision Records)**, con enlaces cruzados entre decisiones, iteraciones ADD y vistas arquitectónicas.
 
+> **Convención de estados MADR:** Las decisiones del núcleo arquitectónico de la 1ra entrega se encuentran en estado **Aceptado** (sujetas a verificación empírica durante la construcción del prototipo), mientras que el módulo avanzado opcional seleccionado para la 2da entrega ([ADR-013](#adr-013-servicio-autónomo-de-chatbot-y-derivación-contextual-con-tickets)) figura en estado **Propuesto** hasta su validación e implementación en la siguiente entrega.
+
 ---
 
 ## Índice de ADRs
@@ -28,7 +30,7 @@ Este documento registra las decisiones arquitectónicas atómicas adoptadas para
 * **Estado:** Aceptado
 * **Decisores:** Nicola Satragni, Franco Nelli
 * **Fecha:** 2026-10-27
-* **Historia Técnica:** [Iteración ADD 1](03‐Iteraciones‐ADD.md#-iteración-1-estructura-general-del-sistema-bffs-e-ingesta-asíncrona) — Definición del estilo arquitectónico global
+* **Historia Técnica:** [Iteración ADD 1](03‐Iteraciones‐ADD#iteración-1-estructura-general-del-sistema-bffs-e-ingesta-asíncrona) — Definición del estilo arquitectónico global
 
 ### Contexto y Planteo del Problema
 Trotamundos gestiona 15 millones de cuentas y 2 millones de usuarios activos semanales (WAU), combinando cargas muy distintas: consultas interactivas de panel (`< 800 ms`), escaneo continuo de correos en segundo plano, atención conversacional (Chatbot) y procesamiento analítico. En un despliegue único, un pico del +500% en una capacidad o una falla de memoria en el parseo de correos comprometería el resto del sistema. ¿Qué estilo arquitectónico permite aislar y escalar independientemente cada capacidad de negocio?
@@ -71,7 +73,7 @@ Prueba de carga donde el escalado automático de `email-scanner-worker` y `itine
 
 ### Más información
 * **ADRs relacionados:** Habilita [ADR-002](#adr-002-comunicación-asíncrona-con-arquitectura-orientada-a-eventos-eda-y-message-broker), [ADR-004](#adr-004-patrón-backend-for-frontend-bff-diferenciado-para-web-y-móvil) y [ADR-013](#adr-013-servicio-autónomo-de-chatbot-y-derivación-contextual-con-tickets).
-* **Trazabilidad:** [Iteración ADD 1](03‐Iteraciones‐ADD.md#-iteración-1-estructura-general-del-sistema-bffs-e-ingesta-asíncrona) · [Vista C&C](05‐Vistas‐Arquitectonicas.md#1-vista-de-componentes-y-conectores-cc) · Newman (*Building Microservices*, 2da Ed., Cap. 1).
+* **Trazabilidad:** [Iteración ADD 1](03‐Iteraciones‐ADD#iteración-1-estructura-general-del-sistema-bffs-e-ingesta-asíncrona) · [Vista C&C](05‐Vistas‐Arquitectonicas#1-vista-de-componentes-y-conectores-cc) · Newman (*Building Microservices*, 2da Ed., Cap. 1).
 
 ---
 
@@ -80,7 +82,7 @@ Prueba de carga donde el escalado automático de `email-scanner-worker` y `itine
 * **Estado:** Aceptado
 * **Decisores:** Nicola Satragni, Franco Nelli
 * **Fecha:** 2026-10-27
-* **Historia Técnica:** [Iteración ADD 1](03‐Iteraciones‐ADD.md#-iteración-1-estructura-general-del-sistema-bffs-e-ingesta-asíncrona) — Desacoplamiento temporal entre servicios
+* **Historia Técnica:** [Iteración ADD 1](03‐Iteraciones‐ADD#iteración-1-estructura-general-del-sistema-bffs-e-ingesta-asíncrona) — Desacoplamiento temporal entre servicios
 
 ### Contexto y Planteo del Problema
 La arquitectura de microservicios ([ADR-001](#adr-001-adopción-del-estilo-arquitectónico-de-microservicios)) requiere propagar eventos de reservas detectadas por correo (`RF-01`), actualizaciones de proveedores (`RF-03`), invalidación de caché y cambios hacia el almacén analítico (`RF-07`). Si estas interacciones se ejecutan mediante llamadas HTTP síncronas encadenadas, las ráfagas masivas de tráfico (+500%) provocarían saturación en cascada. ¿Cómo coordinar la comunicación entre productores de eventos y consumidores sin acoplamiento temporal?
@@ -124,7 +126,7 @@ Inyección simulada de 10.000 eventos `ReservationDetected` en ráfaga verifican
 
 ### Más información
 * **ADRs relacionados:** Complementa [ADR-001](#adr-001-adopción-del-estilo-arquitectónico-de-microservicios); soporta [ADR-003](#adr-003-estrategia-de-polling-adaptativo-e-ingesta-de-correo-electrónico), [ADR-006](#adr-006-estrategia-de-caché-distribuida-redis-cache-aside) (invalidación) y [ADR-012](#adr-012-segregación-de-consultas-analíticas-y-monetización-mediante-cqrs-y-almacén-olap) (pipeline OLAP).
-* **Trazabilidad:** [Iteración ADD 1](03‐Iteraciones‐ADD.md#-iteración-1-estructura-general-del-sistema-bffs-e-ingesta-asíncrona) · [Vista C&C](05‐Vistas‐Arquitectonicas.md#1-vista-de-componentes-y-conectores-cc) · [Secuencia Correo](05‐Vistas‐Arquitectonicas.md#32-flujo-asíncrono-de-ingesta-de-correo-qa-01c).
+* **Trazabilidad:** [Iteración ADD 1](03‐Iteraciones‐ADD#iteración-1-estructura-general-del-sistema-bffs-e-ingesta-asíncrona) · [Vista C&C](05‐Vistas‐Arquitectonicas#1-vista-de-componentes-y-conectores-cc) · [Secuencia Correo](05‐Vistas‐Arquitectonicas#32-flujo-asíncrono-de-ingesta-de-correo-qa-01c).
 
 ---
 
@@ -132,8 +134,8 @@ Inyección simulada de 10.000 eventos `ReservationDetected` en ráfaga verifican
 
 * **Estado:** Aceptado
 * **Decisores:** Nicola Satragni, Franco Nelli
-* **Fecha:** 2026-10-28
-* **Historia Técnica:** [Iteración ADD 1](03‐Iteraciones‐ADD.md#-iteración-1-estructura-general-del-sistema-bffs-e-ingesta-asíncrona) — Ingesta escalable de reservas desde casillas de correo
+* **Fecha:** 2026-10-27
+* **Historia Técnica:** [Iteración ADD 1](03‐Iteraciones‐ADD#iteración-1-estructura-general-del-sistema-bffs-e-ingesta-asíncrona) — Ingesta escalable de reservas desde casillas de correo
 
 ### Contexto y Planteo del Problema
 Trotamundos debe sondear y escanear las casillas de correo de sus usuarios (`RF-01`), aplicando listas blancas de remitentes (`RF-02`), para reflejar nuevas reservas o cambios en **menos de 5 minutos** (`QA-01.C`). Con 15 millones de cuentas registradas, realizar un *polling* uniforme cada 60 segundos implicaría 250.000 consultas/segundo contra Gmail y Microsoft 365, lo cual excedería inmediatamente las cuotas de API (*rate limits*) y generaría costos desproporcionados. ¿Cómo diseñar el mecanismo de ingesta de correos para cumplir `< 5 min` de forma escalable y respetando cuotas externas?
@@ -178,7 +180,7 @@ Simulación de carga sobre el *scheduler* con 500.000 cuentas activas (70% push 
 
 ### Más información
 * **ADRs relacionados:** Publica eventos sobre [ADR-002](#adr-002-comunicación-asíncrona-con-arquitectura-orientada-a-eventos-eda-y-message-broker); utiliza tokens delegados definidos en [ADR-008](#adr-008-autenticación-y-delegación-de-correo-con-oauth-20-y-jwt).
-* **Trazabilidad:** [Iteración ADD 1](03‐Iteraciones‐ADD.md#-iteración-1-estructura-general-del-sistema-bffs-e-ingesta-asíncrona) · [Secuencia Correo](05‐Vistas‐Arquitectonicas.md#32-flujo-asíncrono-de-ingesta-de-correo-qa-01c) · [API Filtros de Correo](06‐Especificaciones‐API.md#3-módulo-de-filtros-y-configuración-de-correo-rf-01--rf-02).
+* **Trazabilidad:** [Iteración ADD 1](03‐Iteraciones‐ADD#iteración-1-estructura-general-del-sistema-bffs-e-ingesta-asíncrona) · [Secuencia Correo](05‐Vistas‐Arquitectonicas#32-flujo-asíncrono-de-ingesta-de-correo-qa-01c) · [API Filtros de Correo](06‐Especificaciones‐API#3-módulo-de-filtros-y-configuración-de-correo-rf-01--rf-02).
 
 ---
 
@@ -186,8 +188,8 @@ Simulación de carga sobre el *scheduler* con 500.000 cuentas activas (70% push 
 
 * **Estado:** Aceptado
 * **Decisores:** Nicola Satragni, Franco Nelli
-* **Fecha:** 2026-10-28
-* **Historia Técnica:** [Iteración ADD 1](03‐Iteraciones‐ADD.md#-iteración-1-estructura-general-del-sistema-bffs-e-ingesta-asíncrona) y [Iteración ADD 2](03‐Iteraciones‐ADD.md#-iteración-2-persistencia-lectura-de-baja-latencia-alta-disponibilidad-multi-az-y-multi-región) — Optimización de canales de cliente
+* **Fecha:** 2026-10-27
+* **Historia Técnica:** [Iteración ADD 1](03‐Iteraciones‐ADD#iteración-1-estructura-general-del-sistema-bffs-e-ingesta-asíncrona) y [Iteración ADD 2](03‐Iteraciones‐ADD#iteración-2-persistencia-lectura-de-baja-latencia-alta-disponibilidad-multi-az-y-multi-región) — Optimización de canales de cliente
 
 ### Contexto y Planteo del Problema
 Trotamundos atiende dos canales con perfiles técnicos dispares: una aplicación Web de escritorio (`< 800 ms`) y una App Móvil en redes 4G/5G que debe lograr un **First Contentful Paint (FCP) menor a 1.4 segundos** (`QA-01.B`) y explotar capacidades nativas como GPS (`QA-07.A`). Exponer una única API genérica provocaría *over-fetching* y múltiples viajes de ida y vuelta (*chattiness*) en dispositivos móviles.
@@ -232,7 +234,7 @@ Auditoría con Lighthouse y emulación 4G verificando payload inicial móvil `< 
 
 ### Más información
 * **ADRs relacionados:** Se apoya en [ADR-001](#adr-001-adopción-del-estilo-arquitectónico-de-microservicios), consume lecturas cacheadas de [ADR-006](#adr-006-estrategia-de-caché-distribuida-redis-cache-aside) y resuelve presentación localizada de [ADR-011](#adr-011-internacionalización-i18n-husos-horarios-y-localización-contextual).
-* **Trazabilidad:** [Iteración ADD 1](03‐Iteraciones‐ADD.md#-iteración-1-estructura-general-del-sistema-bffs-e-ingesta-asíncrona) · [Vista C&C](05‐Vistas‐Arquitectonicas.md#1-vista-de-componentes-y-conectores-cc) · Newman (*Building Microservices*, Cap. 14).
+* **Trazabilidad:** [Iteración ADD 1](03‐Iteraciones‐ADD#iteración-1-estructura-general-del-sistema-bffs-e-ingesta-asíncrona) · [Vista C&C](05‐Vistas‐Arquitectonicas#1-vista-de-componentes-y-conectores-cc) · Newman (*Building Microservices*, Cap. 14).
 
 ---
 
@@ -241,7 +243,7 @@ Auditoría con Lighthouse y emulación 4G verificando payload inicial móvil `< 
 * **Estado:** Aceptado
 * **Decisores:** Nicola Satragni, Franco Nelli
 * **Fecha:** 2026-10-28
-* **Historia Técnica:** [Iteración ADD 2](03‐Iteraciones‐ADD.md#-iteración-2-persistencia-lectura-de-baja-latencia-alta-disponibilidad-multi-az-y-multi-región) — Persistencia autoritativa y gestión del ciclo de vida de datos
+* **Historia Técnica:** [Iteración ADD 2](03‐Iteraciones‐ADD#iteración-2-persistencia-lectura-de-baja-latencia-alta-disponibilidad-multi-az-y-multi-región) — Persistencia autoritativa y gestión del ciclo de vida de datos
 
 ### Contexto y Planteo del Problema
 Trotamundos almacena 15 millones de cuentas, viajes agrupados, reservas heterogéneas (vuelos, hoteles, autos, trenes, buses), listas blancas de correo y enlaces compartidos. El sistema requiere garantías ACID en mutaciones manuales/automáticas (`RF-04`), consultas consistentes por usuario/viaje, archivado automático al finalizar cada viaje (`RF-05`) y escalabilidad para picos de lectura sin degradar escrituras. ¿Qué motor de persistencia transaccional y estrategia de gestión de datos adoptar?
@@ -287,7 +289,7 @@ Benchmark sobre 15 M de filas de usuarios y 50 M de reservas particionadas verif
 
 ### Más información
 * **ADRs relacionados:** Protegida en lectura por [ADR-006](#adr-006-estrategia-de-caché-distribuida-redis-cache-aside), replicada globalmente en [ADR-007](#adr-007-despliegue-multi-az-y-estrategia-multi-región-para-disponibilidad-global), y descargada de consultas pesadas por [ADR-012](#adr-012-segregación-de-consultas-analíticas-y-monetización-mediante-cqrs-y-almacén-olap).
-* **Trazabilidad:** [Iteración ADD 2](03‐Iteraciones‐ADD.md#-iteración-2-persistencia-lectura-de-baja-latencia-alta-disponibilidad-multi-az-y-multi-región) · [Modelo ER](05‐Vistas‐Arquitectonicas.md#5-modelo-de-datos-entidad-relación-persistencia-y-dominio) · [Vista de Despliegue](05‐Vistas‐Arquitectonicas.md#4-vista-de-despliegue-en-la-nube-aws-multi-az-y-multi-región).
+* **Trazabilidad:** [Iteración ADD 2](03‐Iteraciones‐ADD#iteración-2-persistencia-lectura-de-baja-latencia-alta-disponibilidad-multi-az-y-multi-región) · [Modelo ER](05‐Vistas‐Arquitectonicas#5-modelo-de-datos-entidad-relación-persistencia-y-dominio) · [Vista de Despliegue](05‐Vistas‐Arquitectonicas#4-vista-de-despliegue-en-la-nube-aws-multi-az-y-multi-región).
 
 ---
 
@@ -296,7 +298,7 @@ Benchmark sobre 15 M de filas de usuarios y 50 M de reservas particionadas verif
 * **Estado:** Aceptado
 * **Decisores:** Nicola Satragni, Franco Nelli
 * **Fecha:** 2026-10-28
-* **Historia Técnica:** [Iteración ADD 2](03‐Iteraciones‐ADD.md#-iteración-2-persistencia-lectura-de-baja-latencia-alta-disponibilidad-multi-az-y-multi-región) — Optimización de latencia de lectura
+* **Historia Técnica:** [Iteración ADD 2](03‐Iteraciones‐ADD#iteración-2-persistencia-lectura-de-baja-latencia-alta-disponibilidad-multi-az-y-multi-región) — Optimización de latencia de lectura
 
 ### Contexto y Planteo del Problema
 Las consultas al panel de itinerarios superan a las escrituras en un ratio estimado de 20:1 y deben responder en `< 800 ms` ($P_{95}$, `QA-01.A`) incluso ante picos del +500% (`QA-03.A`). Impactar directamente a PostgreSQL ([ADR-005](#adr-005-elección-de-base-de-datos-transaccional-postgresql-réplicas-y-ciclo-de-vida-de-datos)) en cada apertura del panel saturaría las réplicas durante tormentas o cancelaciones masivas. ¿Qué estrategia de caché permite acelerar lecturas de manera consistente entre réplicas *stateless*?
@@ -341,7 +343,7 @@ Prueba de carga sostenida a 1.500 req/s verificando *hit rate* $\ge 85\%$ en ses
 
 ### Más información
 * **ADRs relacionados:** Acelera lecturas sobre [ADR-005](#adr-005-elección-de-base-de-datos-transaccional-postgresql-réplicas-y-ciclo-de-vida-de-datos), se invalida vía [ADR-002](#adr-002-comunicación-asíncrona-con-arquitectura-orientada-a-eventos-eda-y-message-broker), se replica globalmente según [ADR-007](#adr-007-despliegue-multi-az-y-estrategia-multi-región-para-disponibilidad-global) y atiende a [ADR-004](#adr-004-patrón-backend-for-frontend-bff-diferenciado-para-web-y-móvil).
-* **Trazabilidad:** [Iteración ADD 2](03‐Iteraciones‐ADD.md#-iteración-2-persistencia-lectura-de-baja-latencia-alta-disponibilidad-multi-az-y-multi-región) · [Secuencia Caché](05‐Vistas‐Arquitectonicas.md#31-flujo-de-consulta-de-itinerario-con-caché-qa-01a).
+* **Trazabilidad:** [Iteración ADD 2](03‐Iteraciones‐ADD#iteración-2-persistencia-lectura-de-baja-latencia-alta-disponibilidad-multi-az-y-multi-región) · [Secuencia Caché](05‐Vistas‐Arquitectonicas#31-flujo-de-consulta-de-itinerario-con-caché-qa-01a).
 
 ---
 
@@ -350,7 +352,7 @@ Prueba de carga sostenida a 1.500 req/s verificando *hit rate* $\ge 85\%$ en ses
 * **Estado:** Aceptado
 * **Decisores:** Nicola Satragni, Franco Nelli
 * **Fecha:** 2026-10-28
-* **Historia Técnica:** [Iteración ADD 2](03‐Iteraciones‐ADD.md#-iteración-2-persistencia-lectura-de-baja-latencia-alta-disponibilidad-multi-az-y-multi-región) — Redundancia geográfica y disponibilidad global
+* **Historia Técnica:** [Iteración ADD 2](03‐Iteraciones‐ADD#iteración-2-persistencia-lectura-de-baja-latencia-alta-disponibilidad-multi-az-y-multi-región) — Redundancia geográfica y disponibilidad global
 
 ### Contexto y Planteo del Problema
 El enunciado exige operación global con un máximo de **5 minutos mensuales de inactividad no planificada** (`99.988%`, `QA-02.A`) y preparación arquitectónica para el mercado internacional (**Multi-Región**, `CON-04`). Un despliegue confinado a una única región (incluso Multi-AZ) queda expuesto a interrupciones regionales completas y penaliza con alta latencia de red a viajeros en otros continentes. ¿Qué topología de despliegue global equilibra disponibilidad, latencia, consistencia y complejidad?
@@ -395,7 +397,7 @@ Simulacro de *Chaos Engineering* bloqueando el endpoint de salud de la región p
 
 ### Más información
 * **ADRs relacionados:** Extiende la topología física de [ADR-005](#adr-005-elección-de-base-de-datos-transaccional-postgresql-réplicas-y-ciclo-de-vida-de-datos) y [ADR-006](#adr-006-estrategia-de-caché-distribuida-redis-cache-aside); complementa la tolerancia a fallos externos de [ADR-014](#adr-014-resiliencia-ante-apis-externas-mediante-circuit-breaker-timeouts-y-cola-outbox) y la operación internacional de [ADR-011](#adr-011-internacionalización-i18n-husos-horarios-y-localización-contextual).
-* **Trazabilidad:** [Iteración ADD 2](03‐Iteraciones‐ADD.md#-iteración-2-persistencia-lectura-de-baja-latencia-alta-disponibilidad-multi-az-y-multi-región) · [Vista de Despliegue Multi-Región](05‐Vistas‐Arquitectonicas.md#4-vista-de-despliegue-en-la-nube-aws-multi-az-y-multi-región).
+* **Trazabilidad:** [Iteración ADD 2](03‐Iteraciones‐ADD#iteración-2-persistencia-lectura-de-baja-latencia-alta-disponibilidad-multi-az-y-multi-región) · [Vista de Despliegue Multi-Región](05‐Vistas‐Arquitectonicas#4-vista-de-despliegue-en-la-nube-aws-multi-az-y-multi-región).
 
 ---
 
@@ -403,8 +405,8 @@ Simulacro de *Chaos Engineering* bloqueando el endpoint de salud de la región p
 
 * **Estado:** Aceptado
 * **Decisores:** Nicola Satragni, Franco Nelli
-* **Fecha:** 2026-10-28
-* **Historia Técnica:** [Iteración ADD 3](03‐Iteraciones‐ADD.md#-iteración-3-seguridad-extensibilidad-internacionalización-i18n-y-segregación-de-datos-analíticos) — Autenticación sin estado y privacidad de correo
+* **Fecha:** 2026-10-29
+* **Historia Técnica:** [Iteración ADD 3](03‐Iteraciones‐ADD#iteración-3-seguridad-extensibilidad-internacionalización-i18n-y-segregación-de-datos-analíticos) — Autenticación sin estado y privacidad de correo
 
 ### Contexto y Planteo del Problema
 Trotamundos accede a casillas personales para leer confirmaciones (`RF-01`) y protege los itinerarios privados de 15 millones de usuarios (`QA-05.A`, `QA-05.B`). La restricción `CON-02` prohíbe almacenar contraseñas de correo de terceros, y la escala distribuida multi-región dificulta mantener sesiones *stateful* centralizadas en base de datos.
@@ -448,7 +450,7 @@ Pruebas de seguridad automatizadas verificando rechazo `401/403` ante tokens ven
 
 ### Más información
 * **ADRs relacionados:** Provee autorización a [ADR-003](#adr-003-estrategia-de-polling-adaptativo-e-ingesta-de-correo-electrónico), se complementa con [ADR-009](#adr-009-compartición-segura-de-itinerarios-mediante-enlaces-temporales-firmados-hmac) y usa [ADR-006](#adr-006-estrategia-de-caché-distribuida-redis-cache-aside) para *denylist*.
-* **Trazabilidad:** [Iteración ADD 3](03‐Iteraciones‐ADD.md#-iteración-3-seguridad-extensibilidad-internacionalización-i18n-y-segregación-de-datos-analíticos) · [Vista C&C](05‐Vistas‐Arquitectonicas.md#1-vista-de-componentes-y-conectores-cc) · [Especificación OpenAPI](06‐Especificaciones‐API.md#7-extracto-de-contrato-openapi-30-yaml).
+* **Trazabilidad:** [Iteración ADD 3](03‐Iteraciones‐ADD#iteración-3-seguridad-extensibilidad-internacionalización-i18n-y-segregación-de-datos-analíticos) · [Vista C&C](05‐Vistas‐Arquitectonicas#1-vista-de-componentes-y-conectores-cc) · [Especificación OpenAPI](06‐Especificaciones‐API#7-extracto-de-contrato-openapi-30-yaml).
 
 ---
 
@@ -456,8 +458,8 @@ Pruebas de seguridad automatizadas verificando rechazo `401/403` ante tokens ven
 
 * **Estado:** Aceptado
 * **Decisores:** Nicola Satragni, Franco Nelli
-* **Fecha:** 2026-10-28
-* **Historia Técnica:** [Iteración ADD 3](03‐Iteraciones‐ADD.md#-iteración-3-seguridad-extensibilidad-internacionalización-i18n-y-segregación-de-datos-analíticos) — Compartición controlada en redes sociales y con contactos
+* **Fecha:** 2026-10-29
+* **Historia Técnica:** [Iteración ADD 3](03‐Iteraciones‐ADD#iteración-3-seguridad-extensibilidad-internacionalización-i18n-y-segregación-de-datos-analíticos) — Compartición controlada en redes sociales y con contactos
 
 ### Contexto y Planteo del Problema
 El requerimiento `RF-06` y el escenario crítico `QA-05.A` exigen permitir que un viajero comparta un itinerario en redes sociales o con contactos elegidos asegurando que solo personas designadas accedan, con permisos de solo lectura, expiración controlada y revocación inmediata, sin obligar al destinatario a registrarse en Trotamundos.
@@ -500,7 +502,7 @@ Pruebas automatizadas alterando 1 carácter del token o firma, o consultando un 
 
 ### Más información
 * **ADRs relacionados:** Complementa [ADR-008](#adr-008-autenticación-y-delegación-de-correo-con-oauth-20-y-jwt); persiste metadatos en [ADR-005](#adr-005-elección-de-base-de-datos-transaccional-postgresql-réplicas-y-ciclo-de-vida-de-datos) y cachea revocaciones en [ADR-006](#adr-006-estrategia-de-caché-distribuida-redis-cache-aside).
-* **Trazabilidad:** [Iteración ADD 3](03‐Iteraciones‐ADD.md#-iteración-3-seguridad-extensibilidad-internacionalización-i18n-y-segregación-de-datos-analíticos) · [Modelo ER](05‐Vistas‐Arquitectonicas.md#5-modelo-de-datos-entidad-relación-persistencia-y-dominio) · [API Compartición](06‐Especificaciones‐API.md#2-módulo-de-seguridad-y-compartición-de-itinerarios-rf-06--qa-05a).
+* **Trazabilidad:** [Iteración ADD 3](03‐Iteraciones‐ADD#iteración-3-seguridad-extensibilidad-internacionalización-i18n-y-segregación-de-datos-analíticos) · [Modelo ER](05‐Vistas‐Arquitectonicas#5-modelo-de-datos-entidad-relación-persistencia-y-dominio) · [API Compartición](06‐Especificaciones‐API#2-módulo-de-seguridad-y-compartición-de-itinerarios-rf-06--qa-05a).
 
 ---
 
@@ -508,15 +510,15 @@ Pruebas automatizadas alterando 1 carácter del token o firma, o consultando un 
 
 * **Estado:** Aceptado
 * **Decisores:** Nicola Satragni, Franco Nelli
-* **Fecha:** 2026-10-28
-* **Historia Técnica:** [Iteración ADD 3](03‐Iteraciones‐ADD.md#-iteración-3-seguridad-extensibilidad-internacionalización-i18n-y-segregación-de-datos-analíticos) — Extensibilidad y mantenibilidad del dominio
+* **Fecha:** 2026-10-29
+* **Historia Técnica:** [Iteración ADD 3](03‐Iteraciones‐ADD#iteración-3-seguridad-extensibilidad-internacionalización-i18n-y-segregación-de-datos-analíticos) — Extensibilidad y mantenibilidad del dominio
 
 ### Contexto y Planteo del Problema
 Trotamundos integra proveedores heterogéneos (aerolíneas, hoteles, rentadoras) y debe incorporar a futuro trenes, autobuses y ferries (`QA-06.A`, `< 4 días-persona`). Cada proveedor expone esquemas XML/JSON propietarios. Acoplar el modelo interno del dominio a formatos externos provocaría erosión arquitectónica y regresiones al agregar proveedores.
 
 ### Drivers de Decisión
 * **QA-06.A (Evolucionabilidad):** Incorporar nueva modalidad de transporte en `< 4 días-persona`.
-* **QA-04.A (Interoperabilidad):** Integrar nuevo proveedor en `< 3 días-persona`.
+* **QA-04.A / QA-04.B (Integrabilidad e Interoperabilidad):** Integrar nuevo proveedor en `< 3 días-persona` y garantizar conversión estándar del 100% de mensajes válidos con compatibilidad $N/N-1$.
 * **CRN-02:** Estructura modular clara y trazable del prototipo a producción.
 
 ### Opciones Consideradas
@@ -552,7 +554,7 @@ Prueba de evolución en el prototipo incorporando `TrainRenfeAdapter` implementa
 
 ### Más información
 * **ADRs relacionados:** Protegida en ejecución por los Circuit Breakers de [ADR-014](#adr-014-resiliencia-ante-apis-externas-mediante-circuit-breaker-timeouts-y-cola-outbox) y persistida sobre el modelo polimórfico de [ADR-005](#adr-005-elección-de-base-de-datos-transaccional-postgresql-réplicas-y-ciclo-de-vida-de-datos).
-* **Trazabilidad:** [Iteración ADD 3](03‐Iteraciones‐ADD.md#-iteración-3-seguridad-extensibilidad-internacionalización-i18n-y-segregación-de-datos-analíticos) · [Vista de Módulos](05‐Vistas‐Arquitectonicas.md#2-vista-de-módulos-organización-del-código-fuente-y-arquitectura-hexagonal) · Keeling (*Design It!*, Cap. 7 y 8).
+* **Trazabilidad:** [Iteración ADD 3](03‐Iteraciones‐ADD#iteración-3-seguridad-extensibilidad-internacionalización-i18n-y-segregación-de-datos-analíticos) · [Vista de Módulos](05‐Vistas‐Arquitectonicas#2-vista-de-módulos-organización-del-código-fuente-y-arquitectura-hexagonal) · Keeling (*Design It!*, Cap. 7 y 8).
 
 ---
 
@@ -560,8 +562,8 @@ Prueba de evolución en el prototipo incorporando `TrainRenfeAdapter` implementa
 
 * **Estado:** Aceptado
 * **Decisores:** Nicola Satragni, Franco Nelli
-* **Fecha:** 2026-10-28
-* **Historia Técnica:** [Iteración ADD 3](03‐Iteraciones‐ADD.md#-iteración-3-seguridad-extensibilidad-internacionalización-i18n-y-segregación-de-datos-analíticos) — Operación internacional y experiencia localizada
+* **Fecha:** 2026-10-29
+* **Historia Técnica:** [Iteración ADD 3](03‐Iteraciones‐ADD#iteración-3-seguridad-extensibilidad-internacionalización-i18n-y-segregación-de-datos-analíticos) — Operación internacional y experiencia localizada
 
 ### Contexto y Planteo del Problema
 Trotamundos opera en el mercado internacional atendiendo viajeros que cruzan múltiples husos horarios, idiomas y monedas (`QA-07.A`). Un vuelo que despega en Buenos Aires y aterriza en Tokio involucra dos zonas horarias con reglas distintas de horario de verano (*DST*), tarifas en distintas divisas e interfaz en el idioma del viajero. Guardar fechas en hora local sin zona o acoplar textos a los microservicios backend genera errores de horario y dificulta expandirse a nuevos mercados.
@@ -587,7 +589,7 @@ Opción elegida: **Opción 3 (UTC + IANA TZ + ISO 4217 + Catálogos i18n en CDN/
 * **Negativas:**
   * Exige mantener actualizada la base `tzdata` en los entornos de ejecución y refrescar periódicamente tasas de cambio referenciales en Redis.
 * **Neutrales:**
-  * Los contratos API ([06. Especificaciones API](06‐Especificaciones‐API.md)) emplean exclusivamente ISO 8601 UTC (`Z`), códigos BCP-47 (`es-AR`, `en-US`) vía cabecera `Accept-Language` y códigos ISO 4217.
+  * Los contratos API ([06. Especificaciones API](06‐Especificaciones‐API)) emplean exclusivamente ISO 8601 UTC (`Z`), códigos BCP-47 (`es-AR`, `en-US`) vía cabecera `Accept-Language` y códigos ISO 4217.
 
 ### Pros y Contras de las Opciones
 * **Opción 1 (Horas locales en BD y traducciones SQL):**
@@ -605,7 +607,7 @@ Suite de pruebas automatizadas con itinerarios transoceánicos cruzando cambios 
 
 ### Más información
 * **ADRs relacionados:** Se integra en [ADR-004](#adr-004-patrón-backend-for-frontend-bff-diferenciado-para-web-y-móvil) (BFFs), amplía el esquema de [ADR-005](#adr-005-elección-de-base-de-datos-transaccional-postgresql-réplicas-y-ciclo-de-vida-de-datos), normaliza entradas en [ADR-010](#adr-010-arquitectura-hexagonal-y-anti-corruption-layer-acl-para-adaptadores-de-transporte) y opera sobre [ADR-007](#adr-007-despliegue-multi-az-y-estrategia-multi-región-para-disponibilidad-global).
-* **Trazabilidad:** [Iteración ADD 3](03‐Iteraciones‐ADD.md#-iteración-3-seguridad-extensibilidad-internacionalización-i18n-y-segregación-de-datos-analíticos) · [Modelo ER](05‐Vistas‐Arquitectonicas.md#5-modelo-de-datos-entidad-relación-persistencia-y-dominio) · [QA-07.A](02‐Drivers‐Arquitectonicos.md#qa-07--usabilidad-e-internacionalización-usability--i18n).
+* **Trazabilidad:** [Iteración ADD 3](03‐Iteraciones‐ADD#iteración-3-seguridad-extensibilidad-internacionalización-i18n-y-segregación-de-datos-analíticos) · [Modelo ER](05‐Vistas‐Arquitectonicas#5-modelo-de-datos-entidad-relación-persistencia-y-dominio) · [QA-07.A](02‐Drivers‐Arquitectonicos#qa-07--usabilidad-e-internacionalización-usability--i18n).
 
 ---
 
@@ -613,8 +615,8 @@ Suite de pruebas automatizadas con itinerarios transoceánicos cruzando cambios 
 
 * **Estado:** Aceptado
 * **Decisores:** Nicola Satragni, Franco Nelli
-* **Fecha:** 2026-10-28
-* **Historia Técnica:** [Iteración ADD 3](03‐Iteraciones‐ADD.md#-iteración-3-seguridad-extensibilidad-internacionalización-i18n-y-segregación-de-datos-analíticos) — Arquitectura de datos analíticos
+* **Fecha:** 2026-10-29
+* **Historia Técnica:** [Iteración ADD 3](03‐Iteraciones‐ADD#iteración-3-seguridad-extensibilidad-internacionalización-i18n-y-segregación-de-datos-analíticos) — Arquitectura de datos analíticos
 
 ### Contexto y Planteo del Problema
 El requerimiento `RF-07` establece que el equipo de datos ejecutará consultas analíticas pesadas (tendencias, destinos, tasas de cancelación) para monetización. Correr barridos históricos sobre PostgreSQL OLTP ([ADR-005](#adr-005-elección-de-base-de-datos-transaccional-postgresql-réplicas-y-ciclo-de-vida-de-datos)) provocaría contención de CPU/I/O y degradaría la latencia de `800 ms` de los viajeros (`CRN-01`). Además, los datos monetizados deben estar desvinculados de PII directa.
@@ -660,16 +662,16 @@ Benchmark ejecutando agregaciones sobre 1 millón de reservas en el almacén OLA
 
 ### Más información
 * **ADRs relacionados:** Consume eventos de [ADR-002](#adr-002-comunicación-asíncrona-con-arquitectura-orientada-a-eventos-eda-y-message-broker) y descarga a [ADR-005](#adr-005-elección-de-base-de-datos-transaccional-postgresql-réplicas-y-ciclo-de-vida-de-datos).
-* **Trazabilidad:** [Iteración ADD 3](03‐Iteraciones‐ADD.md#-iteración-3-seguridad-extensibilidad-internacionalización-i18n-y-segregación-de-datos-analíticos) · [Vista C&C](05‐Vistas‐Arquitectonicas.md#1-vista-de-componentes-y-conectores-cc) · [API Analítica](06‐Especificaciones‐API.md#5-módulo-de-analítica-de-datos-y-monetización-rf-07--crn-01).
+* **Trazabilidad:** [Iteración ADD 3](03‐Iteraciones‐ADD#iteración-3-seguridad-extensibilidad-internacionalización-i18n-y-segregación-de-datos-analíticos) · [Vista C&C](05‐Vistas‐Arquitectonicas#1-vista-de-componentes-y-conectores-cc) · [API Analítica](06‐Especificaciones‐API#5-módulo-de-analítica-de-datos-y-monetización-rf-07--crn-01).
 
 ---
 
 ## ADR-013: Servicio Autónomo de Chatbot y Derivación Contextual con Tickets
 
-* **Estado:** Aceptado
+* **Estado:** Propuesto *(diseño completado en 1ra entrega; validación e implementación en 2da entrega)*
 * **Decisores:** Nicola Satragni, Franco Nelli
-* **Fecha:** 2026-10-27
-* **Historia Técnica:** [Iteración ADD 4](03‐Iteraciones‐ADD.md#-iteración-4-asistente-virtual-chatbot--opción-b-y-resiliencia-ante-apis-externas) — Módulo avanzado de soporte conversacional
+* **Fecha:** 2026-10-30
+* **Historia Técnica:** [Iteración ADD 4](03‐Iteraciones‐ADD#iteración-4-asistente-virtual-chatbot--opción-b-y-resiliencia-ante-apis-externas) — Módulo avanzado de soporte conversacional
 
 ### Contexto y Planteo del Problema
 Para el alcance avanzado obligatorio se seleccionó la **Opción B: Asistente Virtual (Chatbot)** (`RF-08`). El bot resuelve consultas frecuentes de Nivel 1 y escala casos complejos (reembolsos, reclamos) a la agencia de viajes preferida transfiriendo el contexto completo. Se requiere evitar acoplar la carga conversacional al servicio nuclear de itinerarios y controlar estrictamente la información personal enviada a terceros.
@@ -713,7 +715,7 @@ Pruebas funcionales y de carga verificando resolución Nivel 1 en `< 300 ms` y g
 
 ### Más información
 * **ADRs relacionados:** Sigue el estilo de [ADR-001](#adr-001-adopción-del-estilo-arquitectónico-de-microservicios) y se protege ante caídas de la agencia mediante [ADR-014](#adr-014-resiliencia-ante-apis-externas-mediante-circuit-breaker-timeouts-y-cola-outbox).
-* **Trazabilidad:** [Iteración ADD 4](03‐Iteraciones‐ADD.md#-iteración-4-asistente-virtual-chatbot--opción-b-y-resiliencia-ante-apis-externas) · [Secuencia Chatbot](05‐Vistas‐Arquitectonicas.md#33-flujo-del-chatbot-y-derivación-contextual-con-circuit-breaker-rf-08-y-qa-02a) · [API Chatbot](06‐Especificaciones‐API.md#4-módulo-avanzado-asistente-virtual-chatbot---opción-b).
+* **Trazabilidad:** [Iteración ADD 4](03‐Iteraciones‐ADD#iteración-4-asistente-virtual-chatbot--opción-b-y-resiliencia-ante-apis-externas) · [Secuencia Chatbot](05‐Vistas‐Arquitectonicas#33-flujo-del-chatbot-y-derivación-contextual-con-circuit-breaker-rf-08-y-qa-02a) · [API Chatbot](06‐Especificaciones‐API#4-módulo-avanzado-asistente-virtual-chatbot---opción-b).
 
 ---
 
@@ -721,8 +723,8 @@ Pruebas funcionales y de carga verificando resolución Nivel 1 en `< 300 ms` y g
 
 * **Estado:** Aceptado
 * **Decisores:** Nicola Satragni, Franco Nelli
-* **Fecha:** 2026-10-28
-* **Historia Técnica:** [Iteración ADD 4](03‐Iteraciones‐ADD.md#-iteración-4-asistente-virtual-chatbot--opción-b-y-resiliencia-ante-apis-externas) — Tolerancia a fallos de dependencias externas
+* **Fecha:** 2026-10-30
+* **Historia Técnica:** [Iteración ADD 4](03‐Iteraciones‐ADD#iteración-4-asistente-virtual-chatbot--opción-b-y-resiliencia-ante-apis-externas) — Tolerancia a fallos de dependencias externas
 
 ### Contexto y Planteo del Problema
 Trotamundos depende de APIs de terceros fuera de su control operativo: aerolíneas, hoteles, rentadoras y sistemas de ticketing de agencias preferidas. Durante disrupciones climáticas masivas, estas APIs sufren latencias extremas o caídas. Llamadas HTTP síncronas sin acotación agotarían los hilos de los microservicios locales (*thread pool exhaustion*), provocando fallos en cascada que violarían `QA-02.A` (`99.988%`).
@@ -766,4 +768,4 @@ Prueba de inyección de latencia (5 s) y errores HTTP `500` en mock de agencia/a
 
 ### Más información
 * **ADRs relacionados:** Protege a los adaptadores de [ADR-010](#adr-010-arquitectura-hexagonal-y-anti-corruption-layer-acl-para-adaptadores-de-transporte) y al flujo de derivación de [ADR-013](#adr-013-servicio-autónomo-de-chatbot-y-derivación-contextual-con-tickets); complementa la disponibilidad de infraestructura de [ADR-007](#adr-007-despliegue-multi-az-y-estrategia-multi-región-para-disponibilidad-global).
-* **Trazabilidad:** [Iteración ADD 4](03‐Iteraciones‐ADD.md#-iteración-4-asistente-virtual-chatbot--opción-b-y-resiliencia-ante-apis-externas) · [Secuencia Chatbot](05‐Vistas‐Arquitectonicas.md#33-flujo-del-chatbot-y-derivación-contextual-con-circuit-breaker-rf-08-y-qa-02a) · Newman (*Building Microservices*, Cap. 12).
+* **Trazabilidad:** [Iteración ADD 4](03‐Iteraciones‐ADD#iteración-4-asistente-virtual-chatbot--opción-b-y-resiliencia-ante-apis-externas) · [Secuencia Chatbot](05‐Vistas‐Arquitectonicas#33-flujo-del-chatbot-y-derivación-contextual-con-circuit-breaker-rf-08-y-qa-02a) · Newman (*Building Microservices*, Cap. 12).

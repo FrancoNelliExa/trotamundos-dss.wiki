@@ -95,7 +95,7 @@ graph TD
 | :--- | :--- | :--- |
 | **Rectángulo azul/gris** | Nodo o componente de software en ejecución independiente. | Proceso contenedor Docker / Servicio gestionado. |
 | **Cilindro con borde grueso** | Almacén de persistencia o memoria compartida. | SQL (PostgreSQL), Redis (TCP RESP), OLAP (Columnar). |
-| **Caja con rayo (⚡)** | Mecanismo de resiliencia o adaptador de borde. | Circuit Breaker con timeout de 3s y fallback Outbox. |
+| **Caja con rayo (⚡)** | Mecanismo de resiliencia o adaptador de borde. | Circuit Breaker con timeout de 2.5s y fallback Outbox. |
 | **Línea sólida ($\longrightarrow$)** | Comunicación síncrona cliente-servidor bloqueante/semibloqueante. | HTTPS / REST con tokens JWT y JSON payloads. |
 | **Línea punteada ($\dashrightarrow$)** | Comunicación asíncrona desacoplada o replicación en segundo plano. | Eventos Publish-Subscribe (AMQP/Kafka) o replicación de base de datos. |
 
@@ -254,7 +254,7 @@ sequenceDiagram
         Agency-->>CB: 200 OK {ticketId: "TCK-88201", estado: "ASIGNADO"}
         CB-->>Chatbot: Éxito en derivación
         Chatbot-->>Viajero: "Caso complejo. Transferido exitosamente a tu agencia (Ticket TCK-88201)."
-    else Timeout (>3s) o Circuito Abierto (Agencia Inaccesible)
+    else Timeout (>2.5s) o Circuito Abierto (Agencia Inaccesible)
         CB-->>Chatbot: Fallback / Circuito Abierto
         Chatbot->>Outbox: GuardarTicketPendiente(TicketData)
         Chatbot-->>Viajero: "Registramos tu pedido urgente (Ticket TCK-88201). Tu agencia se comunicará a la brevedad."
@@ -327,7 +327,7 @@ flowchart TD
 
     Core_A --> Redis_Master
     Core_B --> Redis_Master
-    Redis_Master -.->|"Replicación síncrona AZ"| Redis_Replica
+    Redis_Master -.->|"Replicación asíncrona Multi-AZ"| Redis_Replica
 
     Core_A --> RDS_Primary
     Core_B --> RDS_Primary
@@ -358,6 +358,7 @@ El modelo de datos garantiza la consistencia relacional de los usuarios, sus via
 erDiagram
     USUARIO ||--o{ VIAJE : planifica
     USUARIO ||--o{ WHITELIST_REMITENTE : configura
+    USUARIO ||--o| ESTADO_POLLING_CORREO : sincroniza
     USUARIO ||--o{ SESION_CHAT : mantiene
     VIAJE ||--o{ RESERVA : agrupa
     VIAJE ||--o{ ENLACE_COMPARTIDO : genera
@@ -377,6 +378,15 @@ erDiagram
         datetime creado_en
     }
 
+    ESTADO_POLLING_CORREO {
+        string usuario_id PK, FK
+        string proveedor_correo "GMAIL, MS365, IMAP"
+        string modo_ingesta "PUSH, POLLING_ALTO, POLLING_BAJO"
+        string cursor_incremental "historyId / deltaLink / UID"
+        datetime proximo_sondeo_utc
+        datetime actualizado_en_utc
+    }
+
     VIAJE {
         string viaje_id PK
         string usuario_id FK
@@ -394,6 +404,7 @@ erDiagram
         string tipo_reserva "VUELO, HOTEL, AUTO, TREN, BUS"
         string proveedor
         string codigo_confirmacion
+        string idempotency_key UK
         string estado "CONFIRMADA, CANCELADA, REPROGRAMADA"
         datetime fecha_inicio_utc
         datetime fecha_fin_utc
@@ -418,7 +429,7 @@ erDiagram
         string nombre_hotel
         string direccion
         string tipo_habitacion
-        datetime hora_checkin
+        datetime hora_checkin_utc
     }
 
     DETALLE_TRANSPORTE {
@@ -470,7 +481,7 @@ erDiagram
     }
 ```
 
-* **Política de datos, particionamiento y privacidad ([ADR-005](04‐ADRs.md#adr-005-elección-de-base-de-datos-transaccional-postgresql-réplicas-y-ciclo-de-vida-de-datos), [ADR-011](04‐ADRs.md#adr-011-internacionalización-i18n-husos-horarios-y-localización-contextual), [ADR-012](04‐ADRs.md#adr-012-segregación-de-consultas-analíticas-y-monetización-mediante-cqrs-y-almacén-olap)):** Las tablas `VIAJE` y `RESERVA` se particionan por `fecha_fin` para archivar viajes completados hace $> 7\text{ días}$ (`RF-05`) manteniendo pequeños los índices activos; todas las fechas se guardan en **UTC + zona horaria IANA** y las tarifas en **ISO 4217**; y al emitir eventos hacia el Data Lake OLAP el consumidor elimina/hashea toda información personal (PII).
+* **Política de datos, particionamiento y privacidad ([ADR-003](04‐ADRs#adr-003-estrategia-de-polling-adaptativo-e-ingesta-de-correo-electrónico), [ADR-005](04‐ADRs#adr-005-elección-de-base-de-datos-transaccional-postgresql-réplicas-y-ciclo-de-vida-de-datos), [ADR-011](04‐ADRs#adr-011-internacionalización-i18n-husos-horarios-y-localización-contextual), [ADR-012](04‐ADRs#adr-012-segregación-de-consultas-analíticas-y-monetización-mediante-cqrs-y-almacén-olap)):** Las tablas `VIAJE` y `RESERVA` se particionan por `fecha_fin` para archivar viajes completados hace $> 7\text{ días}$ (`RF-05`) manteniendo pequeños los índices activos; `RESERVA` garantiza unicidad sobre `(proveedor, codigo_confirmacion)` e `idempotency_key`; `ESTADO_POLLING_CORREO` persiste el cursor incremental de correo; todas las fechas se guardan en **UTC + zona horaria IANA** y las tarifas en **ISO 4217**; y al emitir eventos hacia el Data Lake OLAP el consumidor elimina/hashea toda información personal (PII).
 
 ---
 
@@ -478,13 +489,13 @@ erDiagram
 
 | Componente / Estructura | Vista Principal | ADRs Vinculados | Drivers Satisfechos |
 | :--- | :--- | :---: | :--- |
-| **Microservicios y Message Broker (EDA)** | C&C y Secuencia 3.2 | [ADR-001](04‐ADRs.md#adr-001-adopción-del-estilo-arquitectónico-de-microservicios), [ADR-002](04‐ADRs.md#adr-002-comunicación-asíncrona-con-arquitectura-orientada-a-eventos-eda-y-message-broker) | QA-03.A (Escalabilidad), QA-01.C (Ingesta <5m) |
-| **Email Scanner & Polling Adaptativo** | C&C y Secuencia 3.2 | [ADR-003](04‐ADRs.md#adr-003-estrategia-de-polling-adaptativo-e-ingesta-de-correo-electrónico) | RF-01, RF-02, QA-01.C (<5m), QA-03.A |
-| **BFFs Web y Móvil + Localización (i18n/GPS)** | C&C y Modelo ER | [ADR-004](04‐ADRs.md#adr-004-patrón-backend-for-frontend-bff-diferenciado-para-web-y-móvil), [ADR-011](04‐ADRs.md#adr-011-internacionalización-i18n-husos-horarios-y-localización-contextual) | QA-01.A (<800ms), QA-01.B (FCP <1.4s), QA-07.A (i18n/GPS) |
-| **PostgreSQL, Réplicas y Ciclo de Vida de Datos** | Modelo ER y Despliegue | [ADR-005](04‐ADRs.md#adr-005-elección-de-base-de-datos-transaccional-postgresql-réplicas-y-ciclo-de-vida-de-datos) | RF-04, RF-05, QA-01.A, QA-03.A |
-| **Redis Clúster (Cache-Aside)** | C&C y Secuencia 3.1 | [ADR-006](04‐ADRs.md#adr-006-estrategia-de-caché-distribuida-redis-cache-aside) | QA-01.A (Latencia de lectura), QA-03.A (Picos +500%) |
-| **Despliegue AWS Multi-AZ y Multi-Región** | Vista de Despliegue | [ADR-007](04‐ADRs.md#adr-007-despliegue-multi-az-y-estrategia-multi-región-para-disponibilidad-global) | QA-02.A (99.988% / 5 min/mes), CON-04 (Multi-Región) |
-| **OAuth 2.0 / JWT y Enlaces Firmados (HMAC)** | Modelo ER y C&C | [ADR-008](04‐ADRs.md#adr-008-autenticación-y-delegación-de-correo-con-oauth-20-y-jwt), [ADR-009](04‐ADRs.md#adr-009-compartición-segura-de-itinerarios-mediante-enlaces-temporales-firmados-hmac) | QA-05.A, QA-05.B, CON-02, RF-06 |
-| **Arquitectura Hexagonal (ACL)** | Vista de Módulos | [ADR-010](04‐ADRs.md#adr-010-arquitectura-hexagonal-y-anti-corruption-layer-acl-para-adaptadores-de-transporte) | QA-06.A (Evolucionabilidad), QA-04.A (Interoperabilidad) |
-| **Data Mart Analítico (CQRS / OLAP)** | C&C y Despliegue | [ADR-012](04‐ADRs.md#adr-012-segregación-de-consultas-analíticas-y-monetización-mediante-cqrs-y-almacén-olap) | RF-07 (Monetización), CRN-01 (Cero impacto en OLTP) |
-| **Chatbot, Circuit Breaker y Outbox** | C&C y Secuencia 3.3 | [ADR-013](04‐ADRs.md#adr-013-servicio-autónomo-de-chatbot-y-derivación-contextual-con-tickets), [ADR-014](04‐ADRs.md#adr-014-resiliencia-ante-apis-externas-mediante-circuit-breaker-timeouts-y-cola-outbox) | RF-08 (Chatbot), QA-02.A (Resiliencia), QA-04.A |
+| **Microservicios y Message Broker (EDA)** | C&C y Secuencia 3.2 | [ADR-001](04‐ADRs#adr-001-adopción-del-estilo-arquitectónico-de-microservicios), [ADR-002](04‐ADRs#adr-002-comunicación-asíncrona-con-arquitectura-orientada-a-eventos-eda-y-message-broker) | QA-03.A (Escalabilidad), QA-01.C (Ingesta <5m) |
+| **Email Scanner & Polling Adaptativo** | C&C, Secuencia 3.2 y Modelo ER | [ADR-003](04‐ADRs#adr-003-estrategia-de-polling-adaptativo-e-ingesta-de-correo-electrónico) | RF-01, RF-02, QA-01.C (<5m), QA-03.A |
+| **BFFs Web y Móvil + Localización (i18n/GPS)** | C&C y Modelo ER | [ADR-004](04‐ADRs#adr-004-patrón-backend-for-frontend-bff-diferenciado-para-web-y-móvil), [ADR-011](04‐ADRs#adr-011-internacionalización-i18n-husos-horarios-y-localización-contextual) | QA-01.A (<800ms), QA-01.B (FCP <1.4s), QA-07.A (i18n/GPS) |
+| **PostgreSQL, Réplicas y Ciclo de Vida de Datos** | Modelo ER y Despliegue | [ADR-005](04‐ADRs#adr-005-elección-de-base-de-datos-transaccional-postgresql-réplicas-y-ciclo-de-vida-de-datos) | RF-04, RF-05, QA-01.A, QA-03.A |
+| **Redis Clúster (Cache-Aside)** | C&C y Secuencia 3.1 | [ADR-006](04‐ADRs#adr-006-estrategia-de-caché-distribuida-redis-cache-aside) | QA-01.A (Latencia de lectura), QA-03.A (Picos +500%) |
+| **Despliegue AWS Multi-AZ y Multi-Región** | Vista de Despliegue | [ADR-007](04‐ADRs#adr-007-despliegue-multi-az-y-estrategia-multi-región-para-disponibilidad-global) | QA-02.A (99.988% / 5 min/mes), CON-04 (Multi-Región) |
+| **OAuth 2.0 / JWT y Enlaces Firmados (HMAC)** | Modelo ER y C&C | [ADR-008](04‐ADRs#adr-008-autenticación-y-delegación-de-correo-con-oauth-20-y-jwt), [ADR-009](04‐ADRs#adr-009-compartición-segura-de-itinerarios-mediante-enlaces-temporales-firmados-hmac) | QA-05.A, QA-05.B, CON-02, RF-06 |
+| **Arquitectura Hexagonal (ACL)** | Vista de Módulos | [ADR-010](04‐ADRs#adr-010-arquitectura-hexagonal-y-anti-corruption-layer-acl-para-adaptadores-de-transporte) | QA-06.A (Evolucionabilidad), QA-04.A/B (Interoperabilidad) |
+| **Data Mart Analítico (CQRS / OLAP)** | C&C y Despliegue | [ADR-012](04‐ADRs#adr-012-segregación-de-consultas-analíticas-y-monetización-mediante-cqrs-y-almacén-olap) | RF-07 (Monetización), CRN-01 (Cero impacto en OLTP) |
+| **Chatbot, Circuit Breaker y Outbox** | C&C y Secuencia 3.3 | [ADR-013](04‐ADRs#adr-013-servicio-autónomo-de-chatbot-y-derivación-contextual-con-tickets), [ADR-014](04‐ADRs#adr-014-resiliencia-ante-apis-externas-mediante-circuit-breaker-timeouts-y-cola-outbox) | RF-08 (Chatbot — 2da entrega), QA-02.A (Resiliencia), QA-04.B |

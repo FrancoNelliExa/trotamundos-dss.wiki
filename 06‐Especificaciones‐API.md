@@ -1,6 +1,6 @@
 # 06. Especificaciones de API (Spec-driven Development)
 
-En rigurosa alineación con el enfoque **Spec-driven Development** exigido en el pliego del proyecto y las recomendaciones de Newman (*Building Microservices*, Cap. 5), la arquitectura define contratos de interfaz formales y exhaustivos antes de iniciar la implementación del prototipo. 
+En rigurosa alineación con el enfoque **Spec-driven Development** exigido en el pliego del proyecto (`CON-03`) y las recomendaciones de Newman (*Building Microservices*, Cap. 5), la arquitectura define contratos de interfaz formales y exhaustivos antes de iniciar la implementación del prototipo. Todos los contratos emplean fechas **ISO 8601 en UTC (`Z`)**, zonas horarias **IANA**, monedas **ISO 4217** y negociación de idioma **BCP-47** vía cabecera `Accept-Language` ([ADR-011](04‐ADRs#adr-011-internacionalización-i18n-husos-horarios-y-localización-contextual), [Modelo ER](05‐Vistas‐Arquitectonicas#5-modelo-de-datos-entidad-relación-persistencia-y-dominio)). 
 
 Estos contratos desacoplan el desarrollo del frontend (Web/Mobile) del backend, habilitan la creación de mocks de integración temprana, garantizan la seguridad mediante autenticación basada en tokens JWT y protegen las mutaciones mediante claves de idempotencia.
 
@@ -38,8 +38,8 @@ Estos contratos desacoplan el desarrollo del frontend (Web/Mobile) del backend, 
 
 ### 1.2. Crear Reserva Manual (RF-04)
 * **Endpoint:** `POST /api/v1/reservas`
-* **Cabeceras:** `Authorization: Bearer <JWT>`, `Idempotency-Key: <UUID>`
-* **Descripción:** Permite al viajero registrar manualmente una reserva de vuelo, hotel, auto, tren o autobús.
+* **Cabeceras:** `Authorization: Bearer <JWT>`, `Idempotency-Key: <UUID>`, `Accept-Language: es-AR` (BCP-47)
+* **Descripción:** Permite al viajero registrar manualmente una reserva de vuelo, hotel, auto, tren o autobús con fechas UTC, zonas horarias IANA y moneda ISO 4217.
 
 **Request Body (JSON):**
 ```json
@@ -48,8 +48,12 @@ Estos contratos desacoplan el desarrollo del frontend (Web/Mobile) del backend, 
   "tipoReserva": "VUELO",
   "proveedor": "Iberia",
   "codigoConfirmacion": "IB-7412A",
-  "fechaInicio": "2026-11-10T08:30:00Z",
-  "fechaFin": "2026-11-10T20:15:00Z",
+  "fechaInicioUtc": "2026-11-10T08:30:00Z",
+  "fechaFinUtc": "2026-11-10T20:15:00Z",
+  "zonaHorariaOrigen": "America/Argentina/Buenos_Aires",
+  "zonaHorariaDestino": "Europe/Madrid",
+  "monto": 945.50,
+  "monedaIso": "USD",
   "detalles": {
     "origen": "EZE",
     "destino": "MAD",
@@ -73,16 +77,18 @@ Estos contratos desacoplan el desarrollo del frontend (Web/Mobile) del backend, 
 
 ---
 
-### 1.3. Consultar Itinerario Consolidado del Usuario (QA-01.A — Latencia $< 800\text{ ms}$)
+### 1.3. Consultar Itinerario Consolidado del Usuario (QA-01.A — Latencia $< 800\text{ ms}$ y QA-07.A — i18n/GPS)
 * **Endpoint:** `GET /api/v1/itinerarios/{usuarioId}`
-* **Cabeceras:** `Authorization: Bearer <JWT>`, `Accept: application/json`
-* **Descripción:** Retorna todos los viajes activos y sus reservas asociadas, resuelto directamente desde la caché distribuida Redis ($< 20\text{ ms}$).
+* **Cabeceras:** `Authorization: Bearer <JWT>`, `Accept: application/json`, `Accept-Language: es-AR` (BCP-47), `X-User-Coordinates: -34.8222,-58.5358` *(opcional, usado por Mobile-BFF para priorizar la reserva próxima por GPS)*
+* **Descripción:** Retorna todos los viajes activos y sus reservas asociadas localizadas en idioma, zona horaria IANA y moneda preferida, resuelto desde la caché distribuida Redis ($\approx 10\text{ ms}$).
 
 **Response (200 OK):**
 ```json
 {
   "usuarioId": "usr_9812a3",
   "timestamp": "2026-10-28T18:05:00Z",
+  "idioma": "es-AR",
+  "monedaPreferida": "USD",
   "origenDatos": "CACHE_HIT",
   "viajesActivos": [
     {
@@ -100,8 +106,12 @@ Estos contratos desacoplan el desarrollo del frontend (Web/Mobile) del backend, 
           "proveedor": "Iberia",
           "codigoConfirmacion": "IB-7412A",
           "estado": "CONFIRMADA",
-          "fechaInicio": "2026-11-10T08:30:00Z",
-          "fechaFin": "2026-11-10T20:15:00Z",
+          "fechaInicioUtc": "2026-11-10T08:30:00Z",
+          "fechaFinUtc": "2026-11-10T20:15:00Z",
+          "zonaHorariaOrigen": "America/Argentina/Buenos_Aires",
+          "zonaHorariaDestino": "Europe/Madrid",
+          "monto": 945.50,
+          "monedaIso": "USD",
           "detalles": {
             "origen": "EZE",
             "destino": "MAD",
@@ -380,6 +390,19 @@ paths:
           required: true
           schema:
             type: string
+        - name: Accept-Language
+          in: header
+          required: false
+          description: Idioma preferido en formato BCP-47 (ej. es-AR, en-US)
+          schema:
+            type: string
+            default: en-US
+        - name: X-User-Coordinates
+          in: header
+          required: false
+          description: Coordenadas GPS opcionales lat,lon para priorización contextual en Mobile-BFF
+          schema:
+            type: string
       responses:
         '200':
           description: Itinerario recuperado exitosamente
@@ -422,10 +445,19 @@ components:
       type: object
       required:
         - usuarioId
+        - idioma
+        - monedaPreferida
         - viajesActivos
       properties:
         usuarioId:
           type: string
+        idioma:
+          type: string
+          example: es-AR
+        monedaPreferida:
+          type: string
+          description: Código de moneda ISO 4217
+          example: USD
         origenDatos:
           type: string
           enum: [CACHE_HIT, CACHE_MISS]
@@ -433,6 +465,31 @@ components:
           type: array
           items:
             type: object
+            properties:
+              viajeId:
+                type: string
+              reservas:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    fechaInicioUtc:
+                      type: string
+                      format: date-time
+                    fechaFinUtc:
+                      type: string
+                      format: date-time
+                    zonaHorariaOrigen:
+                      type: string
+                      description: Identificador IANA TZ
+                    zonaHorariaDestino:
+                      type: string
+                      description: Identificador IANA TZ
+                    monto:
+                      type: number
+                    monedaIso:
+                      type: string
+                      description: Código ISO 4217
     ConsultaChatbotRequest:
       type: object
       required:
