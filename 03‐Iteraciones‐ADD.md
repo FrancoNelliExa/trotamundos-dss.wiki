@@ -260,7 +260,7 @@ Siguiendo el principio *let risk be your guide*, el orden de las 4 iteraciones p
   * [Vista C&C final (con Chatbot, Circuit Breakers y Outbox)](05‐Vistas‐Arquitectonicas#1-vista-de-componentes-y-conectores-cc).
   * [Vista de Módulos (`chatbot-service` y capa `resilience/`)](05‐Vistas‐Arquitectonicas#2-vista-de-módulos-organización-del-código-fuente-y-arquitectura-hexagonal).
   * [Diagrama de Secuencia — Chatbot y Derivación con Circuit Breaker](05‐Vistas‐Arquitectonicas#33-flujo-del-chatbot-y-derivación-contextual-con-circuit-breaker-rf-08-y-qa-02a).
-* **Decisiones registradas:** [ADR-013](04‐ADRs#adr-013-servicio-autónomo-de-chatbot-y-derivación-contextual-con-tickets) *(Propuesto para 2da entrega)*, [ADR-014](04‐ADRs#adr-014-resiliencia-ante-apis-externas-mediante-circuit-breaker-timeouts-y-cola-outbox).
+* **Decisiones registradas:** [ADR-013](04‐ADRs#adr-013-servicio-autónomo-de-chatbot-y-derivación-contextual-con-tickets), [ADR-014](04‐ADRs#adr-014-resiliencia-ante-apis-externas-mediante-circuit-breaker-timeouts-y-cola-outbox).
 * **Tradeoffs declarados:** Separar el chatbot añade un salto interno de consulta de contexto (~15–20 ms), y la cola Outbox introduce entrega diferida del ticket cuando la agencia cae, pero ambos garantizan que ninguna falla externa o avalancha de soporte afecte el panel principal de viajes.
 
 ### Paso 7: Análisis del diseño actual, verificación cuantitativa y cierre del Design Kanban
@@ -271,8 +271,8 @@ Siguiendo el principio *let risk be your guide*, el orden de las 4 iteraciones p
 
 | Estado del Design Kanban (Cierre de Ronda — It. 4) | Drivers | Evidencia / Cierre |
 | :---: | :--- | :--- |
-| ✅ **Completamente abordado** | `QA-01.A`, `QA-01.B`, `QA-01.C`, `QA-02.A`, `QA-03.A`, `QA-04.A`, `QA-04.B`, `QA-05.A`, `QA-05.B`, `QA-06.A`, `QA-07.A`, `RF-01` a `RF-07`, `CON-01` a `CON-04`, `CRN-01`, `CRN-02`, `CRN-03` | Presupuestos verificados (Web 250–480 ms, FCP 0.73–0.95 s, Ingesta $\approx 122\text{ s}$, RTO $\le 120\text{ s}$); contratos OpenAPI 3.0 con i18n e idempotencia listos. |
-| 🟡 **Parcialmente abordado (seguimiento continuo / 2da entrega)** | `RF-08`, `CRN-04` | `RF-08` diseñado en It. 4 (`ADR-013` en estado *Propuesto* para implementación en 2da entrega); `CRN-04` (costos y simulacros de failover Multi-Región) es una preocupación operativa continua. |
+| ✅ **Completamente abordado** | `QA-01.A`, `QA-01.B`, `QA-01.C`, `QA-02.A`, `QA-03.A`, `QA-04.A`, `QA-04.B`, `QA-05.A`, `QA-05.B`, `QA-06.A`, `QA-07.A`, `RF-01` a `RF-08`, `CON-01` a `CON-04`, `CRN-01`, `CRN-02`, `CRN-03` | Presupuestos verificados y prototipo acotado en Go validado end-to-end (`itinerary-service` hexagonal + Redis Cache-Aside + Kafka/Redpanda + `chatbot-service` con Circuit Breaker `2.5s`/5 fallos y Cola Outbox + `web-bff` JWT `RS256` + OpenAPI 3.0). |
+| 🟡 **Seguimiento operativo continuo** | `CRN-04` | Costos y simulacros periódicos de failover Multi-Región (operación en nube productiva, fuera del alcance local del prototipo). |
 | ❌ **No abordado** | *(Ninguno)* | Todos los drivers del enunciado fueron asignados y analizados. |
 
 ---

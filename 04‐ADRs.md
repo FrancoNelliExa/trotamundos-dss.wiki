@@ -2,7 +2,7 @@
 
 Este documento registra las decisiones arquitectónicas atómicas adoptadas para el sistema **Trotamundos**, documentadas bajo la plantilla completa **MADR (Markdown Architectural Decision Records)**, con enlaces cruzados entre decisiones, iteraciones ADD y vistas arquitectónicas.
 
-> **Convención de estados MADR:** Las decisiones del núcleo arquitectónico de la 1ra entrega se encuentran en estado **Aceptado** (sujetas a verificación empírica durante la construcción del prototipo), mientras que el módulo avanzado opcional seleccionado para la 2da entrega ([ADR-013](#adr-013-servicio-autónomo-de-chatbot-y-derivación-contextual-con-tickets)) figura en estado **Propuesto** hasta su validación e implementación en la siguiente entrega.
+> **Convención de estados MADR:** Todas las decisiones arquitectónicas del núcleo y del módulo avanzado implementado en el prototipo Go de la 2da entrega ([ADR-013](#adr-013-servicio-autónomo-de-chatbot-y-derivación-contextual-con-tickets) y [ADR-014](#adr-014-resiliencia-ante-apis-externas-mediante-circuit-breaker-timeouts-y-cola-outbox)) se encuentran en estado **Aceptado**, verificadas mediante pruebas unitarias y ejecución end-to-end sobre Docker Compose (PostgreSQL + Redis + Redpanda/Kafka).
 
 ---
 
@@ -668,7 +668,7 @@ Benchmark ejecutando agregaciones sobre 1 millón de reservas en el almacén OLA
 
 ## ADR-013: Servicio Autónomo de Chatbot y Derivación Contextual con Tickets
 
-* **Estado:** Propuesto *(diseño completado en 1ra entrega; validación e implementación en 2da entrega)*
+* **Estado:** Aceptado *(validado en prototipo ejecutable Go — 2da entrega)*
 * **Decisores:** Nicola Satragni, Franco Nelli
 * **Fecha:** 2026-10-30
 * **Historia Técnica:** [Iteración ADD 4](03‐Iteraciones‐ADD#iteración-4-asistente-virtual-chatbot--opción-b-y-resiliencia-ante-apis-externas) — Módulo avanzado de soporte conversacional

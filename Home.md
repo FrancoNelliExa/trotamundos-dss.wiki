@@ -18,9 +18,9 @@ Diseñar, documentar y evaluar la arquitectura de software de "Trotamundos" apli
 
 ---
 
-## 🤖 Módulo Avanzado Seleccionado (Implementación en 2da Entrega)
+## 🤖 Módulo Avanzado Seleccionado (Implementado en Prototipo Go — 2da Entrega)
 
-* **Opción B — Asistente Virtual (Chatbot):** Se incorpora en la **Iteración 4** el diseño de un agente conversacional inteligente integrado a la plataforma que brinda atención de Nivel 1 para resolver consultas de estado de vuelos/reservas, gestionar reprogramaciones menores y transferir de forma contextual y segura los casos complejos a la **Agencia de Viajes Preferida** del viajero. Su arquitectura queda especificada y en estado *Propuesto* ([ADR-013](04‐ADRs#adr-013-servicio-autónomo-de-chatbot-y-derivación-contextual-con-tickets)) para su desarrollo y validación en el prototipo de la **2da entrega**.
+* **Opción B — Asistente Virtual (Chatbot):** Se incorpora en la **Iteración 4** y se valida en el prototipo ejecutable en **Go** (`services/chatbot-service`) un agente conversacional autónomo que brinda atención de Nivel 1 para resolver consultas de estado de vuelos/reservas, equipaje y check-in, y deriva de forma contextual y segura los casos complejos a la **Agencia de Viajes Preferida** protegido por **Circuit Breaker (`2.5 s`, 5 fallos)** y **Cola Outbox** idempotente ([ADR-013](04‐ADRs#adr-013-servicio-autónomo-de-chatbot-y-derivación-contextual-con-tickets), [ADR-014](04‐ADRs#adr-014-resiliencia-ante-apis-externas-mediante-circuit-breaker-timeouts-y-cola-outbox)).
 
 ---
 

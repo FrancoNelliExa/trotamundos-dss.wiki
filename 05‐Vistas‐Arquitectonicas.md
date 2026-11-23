@@ -103,58 +103,57 @@ graph TD
 
 ## 2. Vista de Módulos (Organización del Código Fuente y Arquitectura Hexagonal)
 
-Para garantizar la evolucionabilidad del sistema (**QA-06.A**) y aislar las reglas de negocio de proveedores externos, los microservicios core se estructuran bajo una **Arquitectura Hexagonal (Puertos y Adaptadores)**, cumpliendo con el principio de *Architecturally Evident Coding Style* (Keeling, Cap. 8).
+Para garantizar la evolucionabilidad del sistema (**QA-06.A**) y aislar las reglas de negocio de proveedores externos, los microservicios core se implementan en **Go** bajo una **Arquitectura Hexagonal (Puertos y Adaptadores)**, cumpliendo con el principio de *Architecturally Evident Coding Style* (Keeling, Cap. 8). Los módulos marcados con *(prototipo 2da entrega)* corresponden al alcance acotado implementado en `trotamundos-dss`.
 
 ```text
-trotamundos-backend/
+trotamundos-dss/
+├── api/
+│   └── openapi.yaml                            # Especificación OpenAPI 3.0.3 (Spec-driven)
+├── db/
+│   └── init.sql                                # Esquema relacional PostgreSQL + datos semilla
+├── pkg/                                        # Paquetes técnicos transversales (Go stdlib)
+│   ├── httputil/problem.go                     # Errores RFC 7807, JSON helpers y CORS
+│   └── resilience/circuit_breaker.go           # Circuit Breaker (2.5s timeout, 5 fallos/30s -> Open, 30s Half-Open)
 ├── services/
-│   ├── itinerary-service/                      # Servicio de Itinerarios (Core Domain)
-│   │   ├── src/
-│   │   │   ├── domain/                         # Capa de Dominio (Pure business rules)
-│   │   │   │   ├── models/                     # Entidades: Viaje, Reserva, Segmento
-│   │   │   │   ├── ports/                      # Interfaces (Puertos)
-│   │   │   │   │   ├── in/                     # Input Ports (Casos de uso del servicio)
-│   │   │   │   │   │   ├── CreateReservationUseCase.ts
-│   │   │   │   │   │   ├── GetConsolidatedItineraryUseCase.ts
-│   │   │   │   │   │   └── ShareItineraryUseCase.ts
-│   │   │   │   │   └── out/                    # Output Ports (Persistencia y Adaptadores)
-│   │   │   │   │       ├── ReservationRepositoryPort.ts
-│   │   │   │   │       ├── CachePort.ts
-│   │   │   │   │       ├── EventPublisherPort.ts
-│   │   │   │   │       └── ExternalTransportProviderPort.ts
-│   │   │   ├── application/                    # Capa de Aplicación (Orquestación)
-│   │   │   │   └── services/
-│   │   │   │       ├── ItineraryApplicationService.ts
-│   │   │   │       └── SharedLinkService.ts
-│   │   │   └── infrastructure/                 # Capa de Infraestructura (Adaptadores)
-│   │   │       ├── adapters/
-│   │   │       │   ├── in/                     # Driving Adapters (Controladores REST)
-│   │   │       │   │   ├── RestItineraryController.ts
-│   │   │       │   │   └── EventReservationConsumer.ts
-│   │   │       │   └── out/                    # Driven Adapters
-│   │   │       │       ├── postgres/           # Adaptador de persistencia relacional
-│   │   │       │       ├── redis/              # Adaptador de caché distribuida
-│   │   │       │       ├── kafka/              # Adaptador de publicación de eventos
-│   │   │       │       └── transport-acl/      # Anti-Corruption Layer para proveedores
-│   │   │       │           ├── AirlineAmadeusAdapter.ts
-│   │   │       │           ├── HotelExpediaAdapter.ts
-│   │   │       │           ├── CarRentalAvisAdapter.ts
-│   │   │       │           └── TrainRenfeAdapter.ts (Futura extensión QA-06)
-│   │   │       └── resilience/                 # Circuit Breakers, Retries & Timeouts
-│   ├── chatbot-service/                        # Servicio Autónomo de Asistente Virtual
-│   │   ├── domain/                             # Motor de intención y clasificación de dudas
-│   │   └── infrastructure/
-│   │       ├── adapters/
-│   │       │   ├── RestChatbotController.ts
-│   │       │   └── AgencyWebhookClient.ts      # Cliente HTTP hacia la agencia externa
-│   │       └── outbox/                         # Buffer de contingencia ante caídas de agencia
-│   ├── email-scanner-worker/                   # Worker de escaneo periódico
-│   │   ├── polling/                            # Cron & Polling Engine
-│   │   ├── oauth/                              # Manejo seguro de tokens OAuth2
-│   │   ├── parser/                             # Extractor de confirmaciones con whitelist
-│   │   └── publisher/                          # Emisor de eventos a la cola
-│   ├── web-bff/                                # Backend for Frontend Web
-│   └── mobile-bff/                             # Backend for Frontend Móvil (GPS y Payload Shaping)
+│   ├── itinerary-service/                      # Servicio de Itinerarios — Arquitectura Hexagonal (prototipo 2da entrega)
+│   │   ├── cmd/main.go                         # Punto de entrada y wiring de dependencias
+│   │   └── internal/
+│   │       ├── domain/                         # Capa de Dominio (reglas puras sin dependencias externas)
+│   │       │   ├── models/models.go            # Entidades: Viaje, Reserva, ItinerarioConsolidado
+│   │       │   └── ports/                      # Interfaces (Puertos)
+│   │       │       ├── in/use_cases.go         # Input Ports (casos de uso del servicio)
+│   │       │       └── out/ports.go            # Output Ports (Repository, Cache, EventPublisher, TransportProvider)
+│   │       ├── application/services/           # Capa de Aplicación (Orquestación)
+│   │       │   └── itinerary_service.go        # Cache-Aside, idempotencia, invalidación y eventos
+│   │       └── infrastructure/adapters/        # Capa de Infraestructura (Adaptadores)
+│   │           ├── in/                         # Driving Adapters
+│   │           │   └── rest_itinerary_controller.go
+│   │           └── out/                        # Driven Adapters
+│   │               ├── postgres/pg_repository.go   # Adaptador PostgreSQL (pgx/v5)
+│   │               ├── redis/redis_cache.go        # Adaptador caché Redis (TTL 15 min)
+│   │               ├── kafka/kafka_publisher.go    # Publicador de eventos (Kafka / Redpanda)
+│   │               └── transport_acl/              # Extensión ACL por proveedor (Airline, Hotel, Car, TrainRenfe)
+│   ├── chatbot-service/                        # Módulo Avanzado Opción B — Chatbot (prototipo 2da entrega)
+│   │   ├── cmd/main.go
+│   │   └── internal/
+│   │       ├── domain/intent_classifier.go     # Motor de intenciones Nivel 1 vs. derivación compleja
+│   │       └── infrastructure/
+│   │           ├── adapters/
+│   │           │   ├── rest_chatbot_controller.go
+│   │           │   ├── itinerary_client.go     # Consulta de contexto al servicio de itinerarios
+│   │           │   └── agency_webhook_client.go # Cliente HTTP con timeout 2.5s + Circuit Breaker
+│   │           └── outbox/
+│   │               ├── outbox_repository.go    # Persistencia de tickets PENDIENTE / ENTREGADO
+│   │               └── outbox_worker.go        # Reenvío asíncrono con backoff exponencial e Idempotency-Key
+│   ├── web-bff/                                # Backend for Frontend Web + JWT RS256 + UI + Swagger (prototipo 2da entrega)
+│   │   ├── cmd/main.go
+│   │   └── internal/                           # auth.go, router.go
+│   ├── agency-mock/                            # Simulador de Agencia Preferida con inyección de fallas (prototipo 2da entrega)
+│   │   └── cmd/main.go
+│   ├── email-scanner-worker/                   # Worker de escaneo de correo (arquitectura objetivo, fuera del prototipo acotado)
+│   ├── analytics-consumer/                     # Consumidor OLAP CQRS sin PII (arquitectura objetivo, fuera del prototipo acotado)
+│   └── mobile-bff/                             # BFF Móvil GPS/Payload Shaping (arquitectura objetivo, fuera del prototipo acotado)
+└── web/                                        # Frontend web mínimo (HTML, CSS y JS vanilla)
 ```
 
 ---
